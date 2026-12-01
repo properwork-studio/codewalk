@@ -9,7 +9,7 @@
 ## 功能清單
 
 - 掃描 `.codewalk/` 目錄、列出並載入導讀檔案,含格式驗證與錯誤處理 → [spec](../../openspec/specs/walk-player/spec.md)
-- 步驟導覽(上一步/下一步,鍵盤方向鍵操作)→ [spec](../../openspec/specs/walk-player/spec.md)
+- 步驟導覽(上一步/下一步,鍵盤方向鍵操作;按住修飾鍵時不攔截,讓讀者能用鍵盤在面板內選取文字)→ [spec](../../openspec/specs/walk-player/spec.md)
 - 檔案行號跳轉並高亮對應程式碼範圍,含檔案不存在的錯誤處理;錨驗證判定為位移時改用新行號跳轉,判定為失準時只開檔不選取任何行 → [spec](../../openspec/specs/walk-player/spec.md)
 - 可收合術語註解 → [spec](../../openspec/specs/walk-player/spec.md)
 - Quiz 自測與回饋,過關門檻可由 `.codewalk.json` 的 `passThreshold` 設定(省略時預設題數簡單多數)→ [spec](../../openspec/specs/walk-player/spec.md)
@@ -32,6 +32,10 @@
 - 每份導讀各自留存讀者最後讀到的步驟,跨 VS Code 重啟仍在;導讀列表為有進度的項目顯示接續入口,觸發後直接停在留存的步驟(沿用既有錨驗證流程,超出範圍時夾到最後一步),不會自動搶走編輯器;`ref` 變更(導讀重新產生)後視同無進度;走完 quiz 後自動清除該份進度 → [spec](../../openspec/specs/reading-progress/spec.md)
 - 產生器可為每個 step 與 `kind: 'snippet'` 項目存入錨(產出當下的程式碼原文);載入時逐一驗證錨與現行程式碼,判定為相符/位移/失準/未錨定四態之一 → [spec](../../openspec/specs/stale-step-detection/spec.md)
 - 失準的 step/snippet 顯示產出當時的錨定原文(明確標示非現行版本),並提供「開啟現行檔案」動作(只開檔、不選取任何行),不中斷導覽與 Quiz 作答 → [spec](../../openspec/specs/stale-step-detection/spec.md)
+- 介面語言跟隨 VS Code 顯示語言:中文(任何地區變體)用繁體中文,其餘一律英文;切換語言後重新載入視窗即生效,不需重裝或清設定 → [spec](../../openspec/specs/interface-localization/spec.md)
+- 播放器自身文案(標題、操作名稱、步驟計數、狀態提示、作答時間的相對顯示)隨介面語言呈現,導讀內容維持作者原文不翻譯 → [spec](../../openspec/specs/interface-localization/spec.md)
+- 指令名稱與擴充套件描述(擴充套件檢視、Marketplace 頁面)雙語提供,顯示名稱固定為 `CodeWalk` → [spec](../../openspec/specs/interface-localization/spec.md)
+- `.codewalk.json` 格式驗證錯誤固定英文,不隨介面語言變動(格式合約的診斷輸出,常被貼進 issue 或 log)→ [spec](../../openspec/specs/interface-localization/spec.md)
 - 導讀含任一失準步驟時面板顯示重生提示;`.codewalk.json` 提供 `regenerateHint` 時額外顯示「複製重生指令」動作,一鍵複製到剪貼簿(extension 本身不執行任何產生行為)→ [spec](../../openspec/specs/stale-step-detection/spec.md)
 
 ## 主要流程
@@ -45,7 +49,7 @@
 
 ## E2E 覆蓋
 
-無自動化 E2E——VS Code extension 的 host↔webview↔vscode API 整合行為改走 Extension Development Host 手動驗證 checklist(見 `openspec/changes/archive/2026-08-01-walk-player/tasks.md` 第 10、11 節,`items` 相關 checklist 見 `openspec/changes/archive/2026-08-01-add-step-items/tasks.md`,`diff` 相關 checklist 見 `openspec/changes/archive/2026-08-01-add-diff-item/tasks.md` 第 6、7 節,語法高亮換 Shiki 與跟隨編輯器主題相關 checklist 見 `openspec/changes/archive/2026-08-03-switch-to-shiki-highlighter/tasks.md`,失準偵測相關 checklist 見 `openspec/changes/archive/2026-08-05-add-stale-step-detection/tasks.md` 第 9 節,markdown 渲染相關 checklist 見 `openspec/changes/archive/2026-08-06-add-markdown-rendering/tasks.md` 第 6、7 節,閱讀進度還原/接續相關 checklist 見 `openspec/changes/archive/2026-08-06-resume-walk-progress/tasks.md` 第 8 節);純邏輯(schema 驗證、協定序列化、quiz 計分、ref 比對、錨驗證與失準判定、snippet 讀檔、Shiki 語言註冊、主題檔 JSONC 解析與 `include` 繼承、diff 逐行分類與雙欄行號計算、markdown 子集解析與降級規則、閱讀進度儲存與 ref 比對、面板重建回灌訊息的建構)由 Vitest 單元測試覆蓋。
+無自動化 E2E——VS Code extension 的 host↔webview↔vscode API 整合行為改走 Extension Development Host 手動驗證 checklist(見 `openspec/changes/archive/2026-08-01-walk-player/tasks.md` 第 10、11 節,`items` 相關 checklist 見 `openspec/changes/archive/2026-08-01-add-step-items/tasks.md`,`diff` 相關 checklist 見 `openspec/changes/archive/2026-08-01-add-diff-item/tasks.md` 第 6、7 節,語法高亮換 Shiki 與跟隨編輯器主題相關 checklist 見 `openspec/changes/archive/2026-08-03-switch-to-shiki-highlighter/tasks.md`,失準偵測相關 checklist 見 `openspec/changes/archive/2026-08-05-add-stale-step-detection/tasks.md` 第 9 節,markdown 渲染相關 checklist 見 `openspec/changes/archive/2026-08-06-add-markdown-rendering/tasks.md` 第 6、7 節,閱讀進度還原/接續相關 checklist 見 `openspec/changes/archive/2026-08-06-resume-walk-progress/tasks.md` 第 8 節,介面雙語相關 checklist 見 `openspec/changes/archive/2026-08-08-add-interface-localization/tasks.md`);純邏輯(schema 驗證、協定序列化、quiz 計分、ref 比對、錨驗證與失準判定、snippet 讀檔、Shiki 語言註冊、主題檔 JSONC 解析與 `include` 繼承、diff 逐行分類與雙欄行號計算、markdown 子集解析與降級規則、閱讀進度儲存與 ref 比對、面板重建回灌訊息的建構、作答時間雙語相對顯示)由 Vitest 單元測試覆蓋。
 
 ## 已知限制與技術債
 
@@ -66,3 +70,5 @@
 - 2026-08-05 `add-stale-step-detection` 新增 `stale-step-detection` capability:以產出當下存下的程式碼原文(錨)在載入時逐 step 驗證是否與現行程式碼相符(相符/位移/失準/未錨定四態);位移(內容逐字相同但位置改變)時自動跟隨新行號,不顯示任何提示;失準時顯示產出當時的原文並標示非現行版本,提供「開啟現行檔案」動作(只開檔不選取),不中斷導覽與 Quiz 作答。導讀含任一失準步驟時面板顯示重生提示,`.codewalk.json` 提供 `regenerateHint` 時額外顯示「複製重生指令」動作(extension 本身不執行任何產生行為)。同時修改既有 `ref` 漂移偵測、檔案行號跳轉、程式碼片段引用三條 requirement 以支援位移跟隨與失準呈現——導讀含錨時整份 `refDrifted` 警告降為退路,僅在完全無錨時顯示;無錨導讀(含既有 5 份)行為完全不變。產生器(`.claude/skills/explain-change/`)同批更新為輸出含 `anchor`/`regenerateHint` 的 CodeWalk 格式
 - 2026-08-06 `add-markdown-rendering` 新增 `markdown-rendering` capability:敘述欄位支援封閉子集 markdown 語法(行內程式碼、粗體、連結、無序/有序清單含巢狀、二級小標 `##`),依長文欄位(`narration`、`term.explanation`、`tip.text`、`todo.text`、`pitfall.misconception`/`.reality`、`quiz.optionExplanations[]`)/短欄位(`quiz.question`、`quiz.options[]`、`item.label`、`term.term`、`walk.title`、`step.title`)分級,短欄位只吃行內語法;不支援或格式錯誤的語法一律原樣顯示為純文字,不中止導讀可播放性。內嵌連結沿用既有 `openReference` 外部連結路徑(限 http/https,渲染為按鈕而非 `<a href>`),非法網址原樣顯示不可點擊;單一換行維持斷行語意。解析只用 marked 的 Lexer 取 token、手動建 DOM,維持全檔零 `innerHTML` 的既有紀律。非 BREAKING,既有 6 份導讀檔零遷移成本;`.codewalk/2026-08-03-codebase-tour.codewalk.json` 同批重生 10 個 step 作為 dogfooding 驗收
 - 2026-08-06 `resume-walk-progress` 新增 `reading-progress` capability,解決「切走側邊面板再回來被彈回導讀列表」的痛點:webview 因面板隱藏而重建時(`retainContextWhenHidden` 生效前的既有行為),同 session 內自動回灌並還原離開前的畫面(走讀 step、quiz 作答中答案、quiz 結果頁)與細節狀態(捲動位置、展開中的術語),不搶編輯器;每份導讀的閱讀進度另存 workspace 狀態,跨 VS Code 重啟仍在,導讀列表為有進度的項目顯示接續入口,`ref` 變更後視同無進度,走完 quiz 即清除。同批修改 `walk-player` 新增「回到本步專案位置」動作(按鈕 + Home 鍵,`R` 備用鍵——實測中文輸入法作用中時字母鍵快捷鍵會被攔截組字,故不用字母鍵當主鍵)。手動驗收過程中一併修掉三個既有/新增 bug:`walkLoaded` 訊息處理未使用 host 送出的 `stepIndex` 導致接續一律跳回第一步、導讀列表「更多動作」選單首次展開被下一列項目蓋住(既有 bug,無明確堆疊層級)、作答狀態徽章的自製 tooltip 置中對齊在面板右側會超出邊界
+- 2026-08-08 `add-interface-localization` 新增 `interface-localization` capability:介面雙語(繁中/英文),依 `vscode.env.language` 判定,`zh-*` 用繁中、其餘一律英文;`shared/i18n.ts` 單一翻譯表由 host 與 webview 共用,不引入第三方套件,webview 由 `<html lang>` 取得 locale、不新增 postMessage 欄位;manifest 文案改走 nls(預設英文、繁中覆蓋);`shared/schema.ts` 的格式驗證錯誤改寫為固定英文。同批修改 `walk-player`「作答時間的相對顯示」為語言中立描述並補上英文介面行為。0.1.0 首發即雙語
+- 2026-08-15 `add-ask-agent-from-panel` 修改 `walk-player`「步驟導覽」:快捷鍵僅在未按修飾鍵時生效,修正走讀畫面無法用鍵盤選字的既有問題(該 change 的主體「問 AI」入口見 [agent-bridge](./agent-bridge.md) 模組卡)
