@@ -19,6 +19,11 @@
 //   shifted  內容整段位移         → 只更新行號,anchor 內容不變
 //   stale    找不到或找到多處     → 重新定位後改寫 anchor 與行號
 //
+// src/selfCheck/checks.ts(walk-selfcheck capability)是這套判定邏輯的第三個
+// 消費端——它直接呼叫 src/anchorCheck.ts 的 checkAnchorAgainstLines(),不是
+// 像這支腳本一樣用純 JS 重寫一份。三者的「同一份判定」約定因此仍然只需要在
+// 這裡與 src/anchorCheck.ts 之間對齊,不會因為多了自檢而變成三份要互相同步。
+//
 // 重新定位只保證「新舊區段的兩端錨定在同一個宣告上」,不保證語意完全等價。
 // --write 之後務必用 git diff 檢查,特別是原本就跨越多個宣告的長區段。
 

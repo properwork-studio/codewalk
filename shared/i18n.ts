@@ -73,6 +73,13 @@ const zhTW = {
   'mcp.anotherWindowServing':
     '這個專案已經有另一個 VS Code 視窗在提供 CodeWalk 的 MCP 服務,本視窗不會另外啟動。',
 
+  'selfCheck.commandTitle': '自檢這份導讀',
+  'selfCheck.pickWalkPrompt': '要自檢哪一份導讀?',
+  'selfCheck.noWalksFound': '目前 workspace 沒有可自檢的導讀',
+  'selfCheck.summaryPassed': '{walk}:通過({warnings} 個警告)',
+  'selfCheck.summaryFailed': '{walk}:{errors} 個錯誤、{warnings} 個警告——警告不會擋交件,但錯誤請先修正',
+  'selfCheck.toolError': '自檢無法執行:{message}',
+
   'askAgent.buttonLabel': '問 AI',
   'askAgent.sendToChat': '送進 Chat',
   'askAgent.copyPrompt': '複製提問',
@@ -154,6 +161,14 @@ const en: Record<TranslationKey, string> = {
 
   'mcp.anotherWindowServing':
     'Another VS Code window is already serving CodeWalk MCP for this project — this window will not start its own.',
+
+  'selfCheck.commandTitle': 'Self-check this walk',
+  'selfCheck.pickWalkPrompt': 'Which walk should be checked?',
+  'selfCheck.noWalksFound': 'No walks found in this workspace to check',
+  'selfCheck.summaryPassed': '{walk}: passed ({warnings} warning(s))',
+  'selfCheck.summaryFailed':
+    '{walk}: {errors} error(s), {warnings} warning(s) — warnings do not block submission, but errors should be fixed first',
+  'selfCheck.toolError': 'Could not run self-check: {message}',
 
   'askAgent.buttonLabel': 'Ask AI',
   'askAgent.sendToChat': 'Send to Chat',

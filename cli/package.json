@@ -1,0 +1,25 @@
+{
+  "name": "@properworkstudio/codewalk-check",
+  "version": "0.1.0",
+  "description": "Self-check a .codewalk.json walk file before shipping it: verifies structure, referenced code locations, anchor drift, and the pinned commit.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/properwork-studio/codewalk.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/properwork-studio/codewalk/issues"
+  },
+  "homepage": "https://github.com/properwork-studio/codewalk#readme",
+  "bin": {
+    "codewalk-check": "dist/index.js"
+  },
+  "files": ["dist"],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { resolveLocale, setLocale } from '../shared/i18n';
 import { startMcpServer, stopMcpServer } from './mcpServer';
+import { registerSelfCheckCommand } from './selfCheckCommand';
 import { createUriHandler } from './uriHandler';
 import { WalkPlayerViewProvider } from './viewProvider';
 
@@ -36,6 +37,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('codewalk.prevStep', () => provider.handlePrevStep()),
     vscode.commands.registerCommand('codewalk.revealCurrentStep', () => provider.handleRevealCurrentStep()),
     vscode.window.registerUriHandler(createUriHandler(provider)),
+    registerSelfCheckCommand(context, provider),
   );
 
   const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;

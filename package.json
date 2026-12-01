@@ -38,7 +38,9 @@
   ],
   "icon": "resources/icon-128.png",
   "main": "./dist/extension.js",
-  "activationEvents": ["onUri"],
+  "activationEvents": [
+    "onUri"
+  ],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
@@ -78,6 +80,11 @@
         "command": "codewalk.revealCurrentStep",
         "title": "%command.revealCurrentStep.title%",
         "category": "CodeWalk"
+      },
+      {
+        "command": "codewalk.selfCheckWalk",
+        "title": "%command.selfCheckWalk.title%",
+        "category": "CodeWalk"
       }
     ]
   },
@@ -109,6 +116,7 @@
     "@shikijs/langs": "^4.4.1",
     "@shikijs/themes": "^4.4.1",
     "marked": "^18.0.7",
-    "shiki": "^4.4.1"
+    "shiki": "^4.4.1",
+    "zod": "4.4.3"
   }
 }

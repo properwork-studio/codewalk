@@ -195,6 +195,33 @@ A closed subset. Anything else renders as literal text rather than breaking.
 Write the walk in whatever language suits its readers. The player's own
 interface follows the editor's display language independently.
 
+## Verify automatically before you finish
+
+Run the self-check CLI against the file you just wrote, before handing it off:
+
+```bash
+npx @properworkstudio/codewalk-check .codewalk/<the file you wrote>
+```
+
+It checks the four things a schema check alone can't: every referenced file
+actually exists, every line range fits inside it, every `anchor` still matches
+the code byte-for-byte (or tells you exactly how it drifted), and `ref`
+resolves to a real commit. Exit code `0` means it passed (warnings don't block
+you — they're things like a missing `anchor` or `ref` not matching HEAD, worth
+fixing but not fatal); `1` means it found a real problem — fix those before
+handing the walk over. If you're driving this from a script or another
+prompt, `npx @properworkstudio/codewalk-check <file> --json` gives you a
+structured result instead of the text report.
+
+**This does not check whether the narration is any good.** It verifies that
+every step points at the right place — nothing more. A walk can pass
+self-check with total confidence and still have a `narration` that
+misdescribes what the code does. Read the walk yourself; self-check is not a
+substitute for that.
+
+(No network access, or you'd rather not shell out? The manual checklist below
+covers the same ground by hand.)
+
 ## Before you finish
 
 Check each of these against the file you produced:

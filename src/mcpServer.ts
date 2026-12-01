@@ -4,6 +4,7 @@
  * 直接呼叫既有的公開方法與純函式,這裡不重算業務邏輯。
  */
 
+import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
@@ -12,11 +13,14 @@ import { dirname } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import * as vscode from 'vscode';
+import { z } from 'zod';
 import { t } from '../shared/i18n';
 import { buildAgentWalkList } from './agentWalkList';
 import { computeDiscoveryFilePath, type McpDiscoveryInfo } from './mcpDiscovery';
+import { checkWalk, SelfCheckError } from './selfCheck/index';
 import type { WalkPlayerViewProvider } from './viewProvider';
 import { listWalkFiles } from './walkLoader';
+import { resolveInWorkspace } from './workspacePath';
 
 const HEALTH_CHECK_TIMEOUT_MS = 300;
 
@@ -68,6 +72,34 @@ function createMcpServer(provider: WalkPlayerViewProvider, workspaceRoot: string
       const files = await listWalkFiles(workspaceRoot);
       const result = buildAgentWalkList(files, workspaceRoot);
       return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+    },
+  );
+
+  server.registerTool(
+    'codewalk_check_walk',
+    {
+      title: 'CodeWalk check walk',
+      description:
+        '對指定的導讀執行 walk-selfcheck(唯讀,只報告不修復——不會修改導讀檔或任何被引用的程式碼)。' +
+        '回傳結構與命令列 `--json` 輸出完全相同(單一物件包在陣列中),不需要為兩個來源各寫一套解析。',
+      inputSchema: { walk: z.string().describe('導讀檔的 workspace 相對路徑') },
+    },
+    async ({ walk }) => {
+      const absPath = resolveInWorkspace(workspaceRoot, walk);
+      if (absPath === null || !existsSync(absPath)) {
+        return {
+          content: [
+            { type: 'text', text: JSON.stringify({ toolError: true, message: `Walk not found: ${walk}` }) },
+          ],
+        };
+      }
+      try {
+        const result = await checkWalk(absPath, workspaceRoot);
+        return { content: [{ type: 'text', text: JSON.stringify([result]) }] };
+      } catch (err) {
+        const message = err instanceof SelfCheckError ? err.message : String(err);
+        return { content: [{ type: 'text', text: JSON.stringify({ toolError: true, message }) }] };
+      }
     },
   );
 

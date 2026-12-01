@@ -10,10 +10,37 @@
 | VS Code Marketplace | 0.1.1 | [properworkstudio.codewalk-reader](https://marketplace.visualstudio.com/items?itemName=properworkstudio.codewalk-reader) |
 | Open VSX(Cursor) | 0.1.1 | [properworkstudio/codewalk-reader](https://open-vsx.org/extension/properworkstudio/codewalk-reader) |
 | GitHub | tag `v0.1.1` | [properwork-studio/codewalk](https://github.com/properwork-studio/codewalk) |
+| npm(`codewalk-check` CLI) | 尚未發布 | [@properworkstudio/codewalk-check](https://www.npmjs.com/package/@properworkstudio/codewalk-check)(`add-walk-selfcheck`,`cli/package.json` 已備妥,待註冊 `@properworkstudio` scope 後首次發佈) |
 
 安裝:`code --install-extension properworkstudio.codewalk-reader`
 
 **識別碼 `properworkstudio.codewalk-reader` 永久不可改。**
+
+## 第三條管道:`codewalk-check` CLI(npm)
+
+`add-walk-selfcheck` 引入的自檢 CLI 是**獨立套件、獨立版本號**,不跟 extension 綁在一起發布——見 `openspec/changes/add-walk-selfcheck/design.md` 決策 2。
+
+**版號連動規則(唯一需要記住的事)**:
+
+- extension 改 UI 文案、修 bug、加播放器功能 → **不必**動 CLI 版本
+- `.codewalk.json` 格式合約變動(`shared/schema.ts` 欄位改名/刪除/新增必填)→ CLI 與 extension **都要**跟著 bump,因為 CLI 依賴同一份 `validateCodewalk`
+
+**首次發佈前置作業(HITL,只需做一次)**:
+
+1. 到 npm 註冊 `@properworkstudio` organization/scope(尚未做)
+2. `cd cli && npm publish`(`cli/package.json` 的 `publishConfig.access: "public"` 已設定,scoped 套件預設是 private)
+
+**之後每次發佈 CLI 新版**:
+
+```bash
+# 1. 改 cli/package.json 的 version(獨立於根 package.json 的版本號)
+# 2. 從 repo root 建置(esbuild 第三條 entry 產出 cli/dist/index.js)
+pnpm build
+# 3. 端到端跑一次確認可執行
+node cli/dist/index.js .codewalk/*.codewalk.json
+# 4. 發佈
+cd cli && npm publish
+```
 
 ## 已完成
 

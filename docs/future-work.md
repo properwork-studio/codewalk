@@ -25,9 +25,10 @@ CodeWalk 的價值 = **導讀數量 × 導讀品質 × 播放體驗**。前兩�
 | ~~競品分析~~ | 半天 | 槓桿型 | 否 | **✅ 已完成(2026-08-09)** |
 | agent 橋接(播放→追問,單步框選) | 小 | 高 | 否(零欄位新增) | **✅ 已完成(2026-08-15,`add-ask-agent-from-panel`)** |
 | agent 橋接(產生→開面板,面板→agent 查詢) | 小~中 | 高 | 否 | **✅ 已完成(2026-08-16,`add-mcp-bridge`)——MCP push 仍列後續** |
-| 產生器的行號與 anchor 正確性 | 小~中 | 高 | 否 | 3 |
-| PR Review 註記 | 中 | 中(方案已改) | 可能 | 4 |
-| 程式碼上的導讀標記 | 小 | 中(需導讀密度) | 否 | 5 |
+| 產生器的行號與 anchor 正確性 | 小~中 | 高 | 否 | **✅ 已完成(2026-08-18,`add-walk-selfcheck`)** |
+| 自檢診斷的 JSON 內精確定位 | 小~中 | 中(人工修正體感) | 否 | **4(`add-walk-selfcheck` 手動驗證時發現,緊接著做)** |
+| PR Review 註記 | 中 | 中(方案已改) | 可能 | 5 |
+| 程式碼上的導讀標記 | 小 | 中(需導讀密度) | 否 | 6 |
 | 個人筆記 | 小 | 待驗證 | 否 | 押後 |
 | 錄製實作 | 中 | 中 | 很可能要 | 押後 |
 | JetBrains 支援 | **極大** | 長期 | 否 | 明確押後 |
@@ -48,7 +49,7 @@ CodeWalk 的價值 = **導讀數量 × 導讀品質 × 播放體驗**。前兩�
 
 ### 已釐清的假設
 
-- **CodeTour 沒有讀者註記** —— 它的 Tour Markers 是 gutter 標記,屬作者端錄製工具。第 4 項的前提成立。
+- **CodeTour 沒有讀者註記** —— 它的 Tour Markers 是 gutter 標記,屬作者端錄製工具。第 5 項的前提成立。
 - **CodeTour 的失準對策是綁 ref + CI 檢查**,粒度是整份導讀;我們的 `anchor` 逐字比對是逐步粒度,細緻度屬前段但非唯一(Taogya 有 stale queue + repair,Swimm 有 autosync)。
 
 ---
@@ -139,10 +140,20 @@ AI 產導讀最容易錯的就是**行號與 `anchor` 逐字內容** —— 而�
 | 手段 | 做法 | 狀態 |
 |---|---|---|
 | **1. 產生時就正確** | 有 CodeGraph MCP 時,用 `codegraph_explore` 回傳的 line-numbered source 填行號、verbatim source 填 `anchor` —— 模型完全不需要自己數行 | **✅ 已寫進兩份 `authoring-walks`**(2026-08-13) |
-| **2. 產完自檢** | 產生流程跑一次 `pnpm relocate-anchors` 再交件 | 待做,是沒有 CodeGraph 時的退路 |
+| **2. 產完自檢** | 產完導讀、交件前跑一次獨立驗證 | **✅ 已完成(2026-08-18,`add-walk-selfcheck`)** |
 | **3. 播放時偵測** | `anchor` 逐字比對,標成 `shifted` / `stale` | 已存在(stale-step-detection capability) |
 
-`relocate-anchors` 從「主要手段」退為「第 2 層退路」,不是不做,是順序變了。
+`relocate-anchors` 仍是本 repo 自帶導讀的維護工具(第 2 層落地後,它與自檢核心共用同一套 `src/anchorCheck.ts` 判定邏輯,但服務對象不同——見下方)。
+
+### 第 2 層實際做出來的三個入口
+
+自檢邏輯(`src/selfCheck/`)驗四層:schema 合法性(復用 `validateCodewalk`)、位置(檔案存在、行號未超界)、anchor(復用 `checkAnchorAgainstLines`)、`ref`(是否為現存 commit、是否等於 HEAD)。三個入口共用同一核心,判定結果保證一致:
+
+- **CLI**(`npx @properworkstudio/codewalk-check <導讀>`)——獨立 npm 套件,零安裝即可用,exit code 區分「導讀有問題」與「工具本身沒跑成」,`--json` 給 agent 結構化結果。兩份 `authoring-walks` 已加入「收工前先跑自檢」一節
+- **編輯器指令**(`CodeWalk: Self-Check Walk`)——結果掛進 Problems 面板
+- **MCP 工具**(`codewalk_check_walk`)——唯讀,回傳結構與 CLI `--json` 完全相同,讓產生導讀的 agent 產完立即自行驗證
+
+明確劃了界:自檢只驗「位置對不對」,不驗「敘述對不對」——這件事寫進了兩份文件與 spec,避免被誤當成品質背書。
 
 CodeGraph 的細節與風險見 [`external-tools-positioning.md`](./external-tools-positioning.md) 第二部分。
 
@@ -156,7 +167,37 @@ CodeGraph 的細節與風險見 [`external-tools-positioning.md`](./external-too
 
 ---
 
-## 4. PR Review 註記
+## 4. 自檢診斷的 JSON 內精確定位
+
+> **2026-12-01 新增**:`add-walk-selfcheck` 手動驗證編輯器指令時發現,不是一個決策遺漏,而是該 change 的 design.md 決策 8 就寫明「列為後續,不是遺漏」——這裡正式把它收進排序。
+
+### 問題在哪
+
+編輯器指令的 Problems 面板,每一筆診斷都掛在導讀檔**第 1 行第 1 欄**,靠 `message` 文字裡的 JSON path(例如 `steps[2].items[1]`)讓讀者自己判斷問題在哪一步。導讀步驟一多,人工要修正時得自己用 `Cmd+F` 搜或手動數到對的 step,才能定位到該改哪裡。
+
+CLI 與 MCP 不受影響——它們本來就是把 `path` 當純文字印出來，agent 讀文字就能定位，不需要編輯器裡的行號跳轉。**這是編輯器指令獨有的體驗落差。**
+
+### 為什麼現在排進來
+
+- **成本低**:核心判定(`checkWalk`/`Finding`)完全不用動,只有 `src/selfCheckCommand.ts` 建立 `vscode.Diagnostic` 的那段要換成真正的行列號
+- **跟剛做完的東西離得最近**:同一個 change 的驗證過程中發現的,趁記憶與脈絡都還新鮮時做,之後要重新建立脈絡的成本更高
+- **不動格式合約**:純粹是 extension 內部的呈現邏輯,`.codewalk.json` 本身不變
+
+### 技術路徑
+
+- 現有 `src/jsonc.ts` 的 `parseJsonc` 只剝註解、不回報 offset,換成 [`jsonc-parser`](https://www.npmjs.com/package/jsonc-parser)(`parseTree` + `findNodeAtLocation`)取得每個 JSON 節點在原始文字裡的位置
+- `Finding.path`(例如 `steps[2].items[1]`)已經是現成的 JSON Pointer 風格路徑,可以直接轉成 `jsonc-parser` 的 `JSONPath`(`['steps', 2, 'items', 1]`)去查詢節點位置
+- `src/selfCheckCommand.ts` 建立 `vscode.Diagnostic` 時,把目前寫死的 `new vscode.Range(0, 0, 0, 0)` 換成查到的真實範圍;查不到(理論上不該發生,`path` 來自同一份已通過 schema 驗證的資料)時降級回第 1 行,不讓指令整個失敗
+- `ref` 層的 finding(`path: 'ref'`)只是頂層欄位,查詢邏輯最簡單,適合當第一個切片
+
+### 待決議題
+
+- `jsonc-parser` 是新依賴,要確認 bundle size 影響(`cli/dist/index.js` 不需要它,只有 extension host 那條 esbuild entry 要拉近來)
+- 要不要順便讓 Diagnostic 的 `relatedInformation` 或 hover 顯示更多上下文,還是先求「跳到對的行」就好、其餘留待下一輪
+
+---
+
+## 5. PR Review 註記
 
 ### 這個方向要拆三層
 
@@ -222,7 +263,7 @@ reviewer 端不是不需要,而是**不該強制** —— review 的訴求是更
 
 ---
 
-## 5. 程式碼上的導讀標記
+## 6. 程式碼上的導讀標記
 
 ### 是什麼
 
@@ -251,7 +292,7 @@ reviewer 端不是不需要,而是**不該強制** —— review 的訴求是更
 
 ---
 
-## 6. 個人筆記
+## 7. 個人筆記
 
 ### 跟 PR Review 註記的關係(初版的合併建議要鬆綁)
 
@@ -277,7 +318,7 @@ reviewer 端不是不需要,而是**不該強制** —— review 的訴求是更
 
 ---
 
-## 7. 錄製
+## 8. 錄製
 
 ### 是什麼
 
@@ -311,7 +352,7 @@ reviewer 端不是不需要,而是**不該強制** —— review 的訴求是更
 
 ---
 
-## 8. JetBrains 支援(IntelliJ / Android Studio)
+## 9. JetBrains 支援(IntelliJ / Android Studio)
 
 ### 要意識到這不是「一個項目」,是第二個產品
 
@@ -326,7 +367,7 @@ IntelliJ Platform SDK 是 Kotlin/Java,webview 要走 JCEF 重寫,`shared/` 的 T
 ## 已否決
 
 - **`/explain-change` skill 英文版**(2026-08-09)—— skill 住本機 `.claude/skills/`,不隨 repo 公開,讀者只有作者本人;對外的產生器入口是 `docs/authoring-walks.md`,那份本來就是英文且刻意寫成不綁 Claude。翻譯解決不了任何實際問題。
-- **面板內留 GitHub comment / approve**(見第 4 項 L3)
+- **面板內留 GitHub comment / approve**(見第 5 項 L3)
 
 ---
 
@@ -334,7 +375,7 @@ IntelliJ Platform SDK 是 Kotlin/Java,webview 要走 JCEF 重寫,`shared/` 的 T
 
 **先順手清掉(≤1 小時,不佔排序)**
 
-- ~~PR Review L1 的四步流程寫進兩份 README(見第 4 項)~~ —— 已完成(2026-08-17),兩份 README 新增「用在 code review」一節,同時補上 0.2.0 的 agent 橋接章節
+- ~~PR Review L1 的四步流程寫進兩份 README(見第 5 項)~~ —— 已完成(2026-08-17),兩份 README 新增「用在 code review」一節,同時補上 0.2.0 的 agent 橋接章節
 - ~~JSDoc 紀律寫進 CLAUDE.md~~ —— 已完成(2026-08-09),harness 範本的多語言版本另案討論
 - ~~產生用的 prompt 加上 CodeGraph / DeepWiki 條件式指引~~ —— 已完成(2026-08-13),兩份 `authoring-walks` 皆已更新
 - ~~`whole-codebase` scope 重新定義為「第一天的路徑」~~ —— 已完成(2026-08-13)
@@ -344,11 +385,12 @@ IntelliJ Platform SDK 是 Kotlin/Java,webview 要走 JCEF 重寫,`shared/` 的 T
 
 1. ~~**競品分析**~~ —— ✅ 已完成(2026-08-09),見 [`competitive-analysis.md`](./competitive-analysis.md)
 2. **agent 橋接** —— design 階段一併做格式合約盤點;**待決:MCP channel 還是 LM Tools**
-3. **產生器的行號與 anchor 正確性** —— 第 1 層(CodeGraph)已完成,第 2 層(產完自檢)待做
-4. **PR Review 註記**(L2)—— 依賴 2 的機制;方案已從匯出改為原生 comment + agent 通道
-5. **程式碼上的導讀標記** —— 等導讀密度起來;可一併考慮 Taogya 的「未覆蓋檔案」視角(把導讀當成有覆蓋率的東西)
-6. **個人筆記** / **錄製實作** —— 看實際使用行為與投入意願
-7. **JetBrains** —— 等使用者要
+3. ~~**產生器的行號與 anchor 正確性**~~ —— ✅ 已完成(2026-08-18),`add-walk-selfcheck`
+4. **自檢診斷的 JSON 內精確定位** —— 成本低、跟第 3 項剛做完的脈絡最近,緊接著做
+5. **PR Review 註記**(L2)—— 依賴 2 的機制;方案已從匯出改為原生 comment + agent 通道
+6. **程式碼上的導讀標記** —— 等導讀密度起來;可一併考慮 Taogya 的「未覆蓋檔案」視角(把導讀當成有覆蓋率的東西)
+7. **個人筆記** / **錄製實作** —— 看實際使用行為與投入意願
+8. **JetBrains** —— 等使用者要
 
 **待決事項**(見 [`external-tools-positioning.md`](./external-tools-positioning.md)):
 

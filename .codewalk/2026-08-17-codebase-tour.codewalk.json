@@ -28,7 +28,7 @@
       "title": "第 2 步:extension 怎麼在活動列佔一個位置(答案不是程式碼)",
       "file": "package.json",
       "startLine": 34,
-      "endLine": 52,
+      "endLine": 54,
       "narration": "左側活動列上的 CodeWalk 圖示、點開後的那個面板,**沒有任何一行程式碼負責建立它們**——全部由 `package.json` 的 `contributes` 宣告。VS Code 讀這份 manifest 就知道要畫什麼。\n\n這裡宣告了兩件事:\n\n- `viewsContainers.activitybar`:在活動列開一個叫 `codewalk` 的容器,用 `resources/icon.svg` 當圖示\n- `views.codewalk`:容器裡放一個 id 為 `codewalk.playerView`、`type: \"webview\"` 的 view\n\n那個 id 待會會再出現一次——`viewProvider.ts` 裡的 `WalkPlayerViewProvider.viewId` 必須跟這裡的字串**逐字相同**,否則 VS Code 找不到對應的 provider,面板會是空白的。這是一個沒有型別保護的字串契約,只能靠人記住。\n\nmanifest 上方的 `activationEvents` 目前是 `[\"onUri\"]`,不是空陣列——這行本身就是一個故事。VS Code 1.74 起會從 `contributes`(`views`、`commands`)自動推斷啟動時機,宣告了 view 就等於宣告了「這個 view 被開啟時啟動我」,不必手寫 `onView:` 事件。但這個推斷只看得到 `contributes` 裡的宣告,涵蓋不到第 30 步會看到的 `vscode.window.registerUriHandler()`——那是在 `activate()` 內動態呼叫的,`contributes` 沒有對應的宣告可以推論。少了明確的 `onUri`,extension 這個 session 還沒被別的途徑啟動過時,第一次抵達的 `vscode://` URI 會完全無處可去。這是手動驗證時真的踩到的 bug,第 30 步會講完整的偵錯過程。",
       "terms": [
         {
@@ -45,8 +45,8 @@
           "kind": "snippet",
           "label": "四個指令也在這裡宣告——指令面板搜得到,也能被綁快捷鍵",
           "file": "package.json",
-          "startLine": 52,
-          "endLine": 75,
+          "startLine": 54,
+          "endLine": 77,
           "anchor": "    \"views\": {\n      \"codewalk\": [\n        {\n          \"id\": \"codewalk.playerView\",\n          \"name\": \"Walk\",\n          \"type\": \"webview\"\n        }\n      ]\n    },\n    \"commands\": [\n      {\n        \"command\": \"codewalk.openWalk\",\n        \"title\": \"%command.openWalk.title%\",\n        \"category\": \"CodeWalk\"\n      },\n      {\n        \"command\": \"codewalk.nextStep\",\n        \"title\": \"%command.nextStep.title%\",\n        \"category\": \"CodeWalk\"\n      },\n      {\n        \"command\": \"codewalk.prevStep\",\n        \"title\": \"%command.prevStep.title%\",\n        \"category\": \"CodeWalk\""
         },
         {
@@ -60,7 +60,7 @@
           "reality": "自動推斷只吃得到 `contributes` 裡的宣告(`views`、`commands`、`menus` 等)。任何在 `activate()` 內才動態註冊的東西——像 `registerUriHandler`——都不在推斷範圍內,漏寫對應的 activationEvents 會讓那個功能第一次觸發時完全無回應,而且沒有任何錯誤訊息可以看,非常難排查。"
         }
       ],
-      "anchor": "    \"onboarding\",\n    \"code tour\",\n    \"walkthrough\",\n    \"code reading\"\n  ],\n  \"icon\": \"resources/icon-128.png\",\n  \"main\": \"./dist/extension.js\",\n  \"activationEvents\": [\"onUri\"],\n  \"contributes\": {\n    \"viewsContainers\": {\n      \"activitybar\": [\n        {\n          \"id\": \"codewalk\",\n          \"title\": \"CodeWalk\",\n          \"icon\": \"resources/icon.svg\"\n        }\n      ]\n    },\n    \"views\": {"
+      "anchor": "    \"onboarding\",\n    \"code tour\",\n    \"walkthrough\",\n    \"code reading\"\n  ],\n  \"icon\": \"resources/icon-128.png\",\n  \"main\": \"./dist/extension.js\",\n  \"activationEvents\": [\n    \"onUri\"\n  ],\n  \"contributes\": {\n    \"viewsContainers\": {\n      \"activitybar\": [\n        {\n          \"id\": \"codewalk\",\n          \"title\": \"CodeWalk\",\n          \"icon\": \"resources/icon.svg\"\n        }\n      ]\n    },\n    \"views\": {"
     },
     {
       "title": "第 3 步:整個專案唯一的對外合約——CodewalkFile 型別",
@@ -181,8 +181,8 @@
     {
       "title": "第 7 步:extension 的入口 activate()",
       "file": "src/extension.ts",
-      "startLine": 19,
-      "endLine": 40,
+      "startLine": 20,
+      "endLine": 42,
       "narration": "整個 extension 的進入點約 20 行,做三件事:設定介面語言、註冊 webview provider、註冊四個指令。後兩者全部推進 `context.subscriptions`,VS Code 會在 extension 停用時統一清理。\n\n**`setLocale(resolveLocale(vscode.env.language))` 必須是第一行**——它比 `WalkPlayerViewProvider` 的建構還早,因為面板的 HTML(下一步)在建構時就要用到判定好的語言。`shared/i18n.ts` 是 host(這裡)與 webview 共用的同一份翻譯表,但兩邊是各自獨立的 bundle,各自持有一份模組狀態——所以 webview 那邊(第 21 步)也會看到一次幾乎一樣的 `setLocale()` 呼叫,不是遺漏或重複。\n\n真正的重點藏在那個選項物件裡:**`retainContextWhenHidden: true`**。\n\n預設情況下,讀者把側邊面板切走(去看檔案總管、再切回來),VS Code 會把 webview 整個銷毀重建——讀到第幾步、捲到哪、展開了哪些術語,全部歸零。這對一個「導讀播放器」是致命的。這個選項讓 webview 在隱藏時保留在記憶體裡,切回來原封不動。\n\n代價是佔記憶體。這是官方文件明講「盡量避免」的選項,但這裡的取捨很清楚:一個閱讀工具,讀者切走再切回來就失憶是不能接受的。\n\n它也不是萬靈丹——webview 仍可能因為別的原因被重建(view 被拖到別的容器、系統資源壓力)。第 23 步會看到剩下那層防線。",
       "terms": [
         {
@@ -202,13 +202,13 @@
           "url": "https://code.visualstudio.com/api/extension-guides/webview#persistence"
         }
       ],
-      "anchor": "export function activate(context: vscode.ExtensionContext): void {\n  // 必須早於 WalkPlayerViewProvider 的建構——getHtml() 會用到判定結果\n  // (design.md 決策 5)。\n  setLocale(resolveLocale(vscode.env.language));\n  const provider = new WalkPlayerViewProvider(context);\n\n  context.subscriptions.push(\n    // retainContextWhenHidden:面板隱藏(切到其他側邊面板)時不重建 webview,\n    // 讀者切走再切回來能維持原本讀到哪、捲動位置與展開中的術語(reading-progress\n    // capability「面板重建後還原閱讀位置」,design.md 決策 1 第 1 層)。\n    vscode.window.registerWebviewViewProvider(WalkPlayerViewProvider.viewId, provider, {\n      webviewOptions: { retainContextWhenHidden: true },\n    }),\n    vscode.commands.registerCommand('codewalk.openWalk', () => {\n      void vscode.commands.executeCommand(`${WalkPlayerViewProvider.viewId}.focus`);\n    }),\n    vscode.commands.registerCommand('codewalk.nextStep', () => provider.handleNextStep()),\n    vscode.commands.registerCommand('codewalk.prevStep', () => provider.handlePrevStep()),\n    vscode.commands.registerCommand('codewalk.revealCurrentStep', () => provider.handleRevealCurrentStep()),\n    vscode.window.registerUriHandler(createUriHandler(provider)),\n  );\n"
+      "anchor": "export function activate(context: vscode.ExtensionContext): void {\n  // 必須早於 WalkPlayerViewProvider 的建構——getHtml() 會用到判定結果\n  // (design.md 決策 5)。\n  setLocale(resolveLocale(vscode.env.language));\n  const provider = new WalkPlayerViewProvider(context);\n\n  context.subscriptions.push(\n    // retainContextWhenHidden:面板隱藏(切到其他側邊面板)時不重建 webview,\n    // 讀者切走再切回來能維持原本讀到哪、捲動位置與展開中的術語(reading-progress\n    // capability「面板重建後還原閱讀位置」,design.md 決策 1 第 1 層)。\n    vscode.window.registerWebviewViewProvider(WalkPlayerViewProvider.viewId, provider, {\n      webviewOptions: { retainContextWhenHidden: true },\n    }),\n    vscode.commands.registerCommand('codewalk.openWalk', () => {\n      void vscode.commands.executeCommand(`${WalkPlayerViewProvider.viewId}.focus`);\n    }),\n    vscode.commands.registerCommand('codewalk.nextStep', () => provider.handleNextStep()),\n    vscode.commands.registerCommand('codewalk.prevStep', () => provider.handlePrevStep()),\n    vscode.commands.registerCommand('codewalk.revealCurrentStep', () => provider.handleRevealCurrentStep()),\n    vscode.window.registerUriHandler(createUriHandler(provider)),\n    registerSelfCheckCommand(context, provider),\n  );\n"
     },
     {
       "title": "第 8 步:webview 的 HTML 是 host 手工組出來的(CSP 與 nonce)",
       "file": "src/viewProvider.ts",
-      "startLine": 497,
-      "endLine": 528,
+      "startLine": 502,
+      "endLine": 533,
       "narration": "面板裡的 HTML 沒有對應的 `.html` 檔,是這個字串樣板組出來的。三個非做不可的動作:\n\n1. **`asWebviewUri()`**:webview 在自己的沙箱裡,不能直接用檔案路徑。所有資源(js/css/字型)都得轉成特殊的 `vscode-webview://` URI,而且來源限定在 `localResourceRoots` 允許的目錄內(這裡只開放 `dist/`)。\n2. **CSP + nonce**:`default-src 'none'` 預設封死一切,再逐項開放。`script-src 'nonce-...'` 表示只有帶正確 nonce 屬性的 `<script>` 才准執行——nonce 每次載入重新亂數產生,注入進來的腳本猜不到,自然執行不了。\n3. **`<link>` 的順序是有意義的**。中間那段註解說明:codicon.css 用 `font` 這個 shorthand 設定 `.codicon` 的字級,跟 theme.css 的覆寫 selector specificity 打平——specificity 相同時 cascade 後者勝,所以 theme.css 必須排在後面,覆寫才生效。\n\n第 3 點是那種讀原始碼看不出來、只能靠註解留住的知識。這個 repo 到處都是這種註解,它們比程式碼本身更難重建。\n\n**第四個小動作**:`<html lang=\"${htmlLang}\">` 也在這裡決定。`getLocale()` 讀的是 `activate()` 第一行已經算好的語言,轉成語意正確的 HTML 語言標籤(`zh-Hant` 或 `en`)寫進標籤——webview 開機時再從 `document.documentElement.lang` 讀回同一個值,兩邊靠這一個字串同步,不需要額外的 postMessage 欄位。",
       "terms": [
         {
@@ -287,8 +287,8 @@
     {
       "title": "第 11 步:載入一份導讀時,host 做了哪五件事",
       "file": "src/viewProvider.ts",
-      "startLine": 393,
-      "endLine": 440,
+      "startLine": 398,
+      "endLine": 445,
       "narration": "`loadWalk()` 是整個 host 端最密集的一段。讀者點一份導讀,依序發生:\n\n1. **讀檔 + 驗證**——失敗就送 `loadError`,把所有錯誤用 `; ` 串起來給讀者看,流程到此為止\n2. **比對 ref 與 HEAD**——算出 `refDrifted`(第 12 步)\n3. **建錨驗證報告**——`buildAnchorReport()` 逐步檢查每個錨點是否還對得上(第 14、15 步)\n4. **決定起始步驟**——這裡是 `resume` 選項的分水嶺\n5. **一次送齊 `walkLoaded`**,然後(視情況)跳轉編輯器\n\n第 4、5 點的細節值得停一下。決定起始步驟的是這一行:\n\n`this.stepIndex = Math.min(Math.max(progress?.stepIndex ?? 0, 0), maxIndex);`\n\n它同時處理三件事:沒有進度就從 0 開始、進度不可能是負的、**進度不可能超過現有步數**。最後一項是真實會發生的情況——導讀重新產生後步驟變少,舊進度就會越界。用 clamp 一次擋掉,不需要特判。\n\n最後 `if (!options.resume)` 才跳轉編輯器。**接續閱讀不該擅自打開檔案**——讀者可能正在看別的東西,恢復閱讀位置是面板自己的事,不該動編輯器。這條規則在第 23 步的面板重建路徑上再次出現。",
       "terms": [
         {
@@ -301,8 +301,8 @@
           "kind": "snippet",
           "label": "handleMessage:webview 送來的每種訊息各自對應一個處理",
           "file": "src/viewProvider.ts",
-          "startLine": 163,
-          "endLine": 225,
+          "startLine": 168,
+          "endLine": 230,
           "anchor": "  private async handleMessage(raw: unknown): Promise<void> {\n    const msg = parseWebviewToHostMessage(raw);\n    if (!msg) return;\n\n    switch (msg.type) {\n      case 'webviewReady':\n        await this.sendTheme();\n        if (this.pendingOpenRequest) {\n          const { path, stepIndex } = this.pendingOpenRequest;\n          this.pendingOpenRequest = undefined;\n          await this.loadWalk(path);\n          if (stepIndex !== undefined) await this.setStep(stepIndex);\n        } else if (this.pendingOpenError) {\n          const message = this.pendingOpenError;\n          this.pendingOpenError = undefined;\n          this.post({ type: 'loadError', message });\n        } else {\n          await this.sendFileList();\n          await this.sendRestoreIfActive();\n        }\n        break;\n      case 'selectWalkFile':\n        await this.loadWalk(msg.path);\n        break;\n      case 'resumeWalk':\n        await this.loadWalk(msg.path, { resume: true });\n        break;\n      case 'revealCurrentStep':\n        await this.jumpToCurrentStep();\n        break;\n      case 'nextStep':\n        await this.moveStep(1);\n        break;\n      case 'prevStep':\n        await this.moveStep(-1);\n        break;\n      case 'jumpToStep':\n        await this.setStep(msg.stepIndex);\n        break;\n      case 'quizSubmitted':\n        await this.handleQuizSubmitted(msg.answers);\n        break;\n      case 'openReference':\n        await vscode.env.openExternal(vscode.Uri.parse(msg.url));\n        break;\n      case 'jumpToSnippet':\n        await this.handleJumpToSnippet(msg.stepIndex, msg.itemIndex);\n        break;\n      case 'clearAttempt':\n        await this.handleClearAttempt(msg.path);\n        break;\n      case 'copyRegenerateHint':\n        await this.handleCopyRegenerateHint();\n        break;\n      case 'askAgent':\n        await this.handleAskAgent(msg.destination, msg.selection);\n        break;\n      case 'backToList':\n        this.clearActiveWalk();\n        await this.sendFileList();\n        break;\n    }\n  }"
         },
         {
@@ -695,8 +695,8 @@
     {
       "title": "第 27 步:送進 Chat 還是複製到剪貼簿——失敗不能靜默",
       "file": "src/viewProvider.ts",
-      "startLine": 251,
-      "endLine": 295,
+      "startLine": 256,
+      "endLine": 300,
       "narration": "`handleAskAgent()` 是這個功能真正碰 `vscode` API 的地方。`destination: 'clipboard'` 的路徑很直接——寫剪貼簿、回報結果。`'chat'` 的路徑則藏著兩個值得記住的設計。\n\n**先看失敗處理**:程式碼**不**預先呼叫 `vscode.commands.getCommands(true)` 去確認 `workbench.action.chat.open` 存不存在——那個 API 一次要撈回數千筆命令 ID,為一顆按鈕的判斷不划算,而且它只答得出「存不存在」,答不出「執行失敗」。改用 try/catch:成功就回報 `outcome: 'chat'`,失敗(命令不存在、或 Cursor 較舊版本沒有這個命令)就退回剪貼簿,回報 `outcome: 'chatUnavailable'`——**不能讓 webview 樂觀地顯示「已送出」**,那是靜默且誤導的失敗:讀者按了按鈕、chat 什麼都沒發生,卻以為問題已經送出去了。\n\n**再看 `chatWarmedUp` 那段**:手動驗證時發現一個時序問題——這個 VS Code session 第一次開啟 Chat 面板時,`workbench.action.chat.open` 的 Promise 常在 Chat 自己的 webview 真正掛載完成前就 resolve,`query` 因此沒被套用,讀者要點兩次才生效。修法是只在 provider 生命週期的第一次呼叫額外等待 400ms 後補送一次——這是時序上的務實補救,不是根治,因為 VS Code 沒有 API 能讓 extension 得知「Chat webview 真的準備好接收輸入」。\n\n`isPartialQuery: true` 只填入不自動送出,是因為 Cursor 本來就不自動送(即使支援這個命令的版本也只填入)——設 `true` 讓兩個編輯器行為一致,不必為此分歧寫兩套說明。",
       "terms": [
         {
@@ -783,8 +783,8 @@
     {
       "title": "第 31 步:embedded 在 extension 裡的 MCP server——兩個唯讀工具與雙開協調",
       "file": "src/mcpServer.ts",
-      "startLine": 77,
-      "endLine": 120,
+      "startLine": 109,
+      "endLine": 152,
       "narration": "URI handler 解決「開面板」,MCP server 解決「查狀態」——agent 想知道讀者目前讀到哪一份導讀、第幾步,不必再靠讀者口述。\n\n**傳輸層選 extension 內嵌的 Streamable HTTP,不是 agent 端自己 spawn 的 stdio。** 理由很直接:讀者的閱讀狀態活在正在跑的 extension host 記憶體裡,agent 端 spawn 的 process 是全新、獨立的,跟它沒有共用記憶體,得再繞一層跨 process 溝通才拿得到即時狀態——等於自己重新發明 HTTP。用官方 `@modelcontextprotocol/sdk`,server 自己 `listen(0)` 讓 OS 分配一個空閒 port,直接持有 `WalkPlayerViewProvider` 的參照。\n\n**多視窗協調不做真正的鎖。** 同一個 workspace 被兩個視窗同時開啟時,新視窗先讀探索檔(見下一步)、對記錄的 port 打一次短逾時的 `GET /health`:活著就判定另一個視窗已經在服務,不啟動也不覆蓋,只用 `showInformationMessage` 通知讀者一次(不是靜默放棄);沒反應(逾時、連線被拒、或檔案根本不存在)就視為殭屍記錄或首次啟動,直接覆蓋、正常啟動。檔案鎖或心跳機制能做得更嚴謹,但兩個視窗幾乎同時啟動的機率極窄,換來的複雜度不成比例——這是刻意接受的邊角案例,不是遺漏。\n\n兩個工具都是唯讀:`codewalk_current_step` 直接呼叫 `provider.getCurrentStepSnapshot()`(下一步細看),`codewalk_list_walks` 包一層既有的 `listWalkFiles()`。MCP tool handler 本身沒有業務邏輯,只是把既有狀態包成 MCP 的回傳格式——跟第 26 步 `askAgentPrompt.ts` 的抽法是同一個原則:能重算的狀態不重算,一律讀既有的單一真相來源。",
       "terms": [
         {
@@ -801,9 +801,9 @@
           "kind": "snippet",
           "label": "createMcpServer:兩個唯讀工具,handler 沒有自己的業務邏輯",
           "file": "src/mcpServer.ts",
-          "startLine": 46,
-          "endLine": 75,
-          "anchor": "function createMcpServer(provider: WalkPlayerViewProvider, workspaceRoot: string): McpServer {\n  const server = new McpServer({ name: 'codewalk-reader', version: '1.0.0' });\n\n  server.registerTool(\n    'codewalk_current_step',\n    {\n      title: 'CodeWalk current step',\n      description: '取得讀者目前在 CodeWalk 面板瀏覽到哪一份導讀、第幾步(唯讀,不改變面板狀態)。',\n    },\n    async () => {\n      const snapshot = provider.getCurrentStepSnapshot();\n      return { content: [{ type: 'text', text: JSON.stringify(snapshot) }] };\n    },\n  );\n\n  server.registerTool(\n    'codewalk_list_walks',\n    {\n      title: 'CodeWalk list walks',\n      description: '列出目前 workspace 下可播放的導讀(路徑與標題)。',\n    },\n    async () => {\n      const files = await listWalkFiles(workspaceRoot);\n      const result = buildAgentWalkList(files, workspaceRoot);\n      return { content: [{ type: 'text', text: JSON.stringify(result) }] };\n    },\n  );\n\n  return server;\n}"
+          "startLine": 50,
+          "endLine": 107,
+          "anchor": "function createMcpServer(provider: WalkPlayerViewProvider, workspaceRoot: string): McpServer {\n  const server = new McpServer({ name: 'codewalk-reader', version: '1.0.0' });\n\n  server.registerTool(\n    'codewalk_current_step',\n    {\n      title: 'CodeWalk current step',\n      description: '取得讀者目前在 CodeWalk 面板瀏覽到哪一份導讀、第幾步(唯讀,不改變面板狀態)。',\n    },\n    async () => {\n      const snapshot = provider.getCurrentStepSnapshot();\n      return { content: [{ type: 'text', text: JSON.stringify(snapshot) }] };\n    },\n  );\n\n  server.registerTool(\n    'codewalk_list_walks',\n    {\n      title: 'CodeWalk list walks',\n      description: '列出目前 workspace 下可播放的導讀(路徑與標題)。',\n    },\n    async () => {\n      const files = await listWalkFiles(workspaceRoot);\n      const result = buildAgentWalkList(files, workspaceRoot);\n      return { content: [{ type: 'text', text: JSON.stringify(result) }] };\n    },\n  );\n\n  server.registerTool(\n    'codewalk_check_walk',\n    {\n      title: 'CodeWalk check walk',\n      description:\n        '對指定的導讀執行 walk-selfcheck(唯讀,只報告不修復——不會修改導讀檔或任何被引用的程式碼)。' +\n        '回傳結構與命令列 `--json` 輸出完全相同(單一物件包在陣列中),不需要為兩個來源各寫一套解析。',\n      inputSchema: { walk: z.string().describe('導讀檔的 workspace 相對路徑') },\n    },\n    async ({ walk }) => {\n      const absPath = resolveInWorkspace(workspaceRoot, walk);\n      if (absPath === null || !existsSync(absPath)) {\n        return {\n          content: [\n            { type: 'text', text: JSON.stringify({ toolError: true, message: `Walk not found: ${walk}` }) },\n          ],\n        };\n      }\n      try {\n        const result = await checkWalk(absPath, workspaceRoot);\n        return { content: [{ type: 'text', text: JSON.stringify([result]) }] };\n      } catch (err) {\n        const message = err instanceof SelfCheckError ? err.message : String(err);\n        return { content: [{ type: 'text', text: JSON.stringify({ toolError: true, message }) }] };\n      }\n    },\n  );\n\n  return server;\n}"
         },
         {
           "kind": "snippet",

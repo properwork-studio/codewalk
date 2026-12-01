@@ -4,5 +4,6 @@
   "command.openWalk.title": "CodeWalk: Open Walk",
   "command.nextStep.title": "CodeWalk: Next Step",
   "command.prevStep.title": "CodeWalk: Previous Step",
-  "command.revealCurrentStep.title": "CodeWalk: Reveal Current Step"
+  "command.revealCurrentStep.title": "CodeWalk: Reveal Current Step",
+  "command.selfCheckWalk.title": "CodeWalk: Self-Check Walk"
 }

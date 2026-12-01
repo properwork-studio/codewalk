@@ -148,6 +148,11 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
     void vscode.commands.executeCommand(`${WalkPlayerViewProvider.viewId}.focus`);
   }
 
+  /** 目前面板正在播放的導讀絕對路徑;沒有作用中導讀時為 `undefined`(walk-selfcheck capability「編輯器內可對導讀執行自檢並看到結果」)。 */
+  public getCurrentWalkPath(): string | undefined {
+    return this.currentWalkPath;
+  }
+
   /** MCP 工具 `codewalk_current_step` 的資料來源;只是組參數,沒有自己的邏輯(design.md 決策 5)。 */
   public getCurrentStepSnapshot(): CurrentStepSnapshot {
     const status = this.anchorReport?.steps[this.stepIndex]?.step ?? { kind: 'unanchored' as const };

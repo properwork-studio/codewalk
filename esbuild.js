@@ -44,17 +44,40 @@ async function buildWebview() {
   return ctx;
 }
 
+// Deliberately no `external: ['vscode']` here: this entry ships standalone via
+// `npx` with no extension host around it, so an accidental import of `vscode`
+// (directly or transitively) must fail the build, not fail silently for a
+// user running the CLI for the first time (design.md decision 12,
+// `add-walk-selfcheck`).
+async function buildCli() {
+  const ctx = await esbuild.context({
+    entryPoints: ['src/cliMain.ts'],
+    bundle: true,
+    outfile: 'cli/dist/index.js',
+    platform: 'node',
+    format: 'cjs',
+    target: 'node18',
+    sourcemap: !production,
+    minify: production,
+  });
+  return ctx;
+}
+
 async function main() {
   copyThemeCss();
   copyCodicons();
-  const [extensionCtx, webviewCtx] = await Promise.all([buildExtension(), buildWebview()]);
+  const [extensionCtx, webviewCtx, cliCtx] = await Promise.all([
+    buildExtension(),
+    buildWebview(),
+    buildCli(),
+  ]);
 
   if (watch) {
     watchFile('ui/theme.css', copyThemeCss);
-    await Promise.all([extensionCtx.watch(), webviewCtx.watch()]);
+    await Promise.all([extensionCtx.watch(), webviewCtx.watch(), cliCtx.watch()]);
   } else {
-    await Promise.all([extensionCtx.rebuild(), webviewCtx.rebuild()]);
-    await Promise.all([extensionCtx.dispose(), webviewCtx.dispose()]);
+    await Promise.all([extensionCtx.rebuild(), webviewCtx.rebuild(), cliCtx.rebuild()]);
+    await Promise.all([extensionCtx.dispose(), webviewCtx.dispose(), cliCtx.dispose()]);
   }
 }
 
