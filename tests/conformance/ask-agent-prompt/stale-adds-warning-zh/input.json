@@ -1,0 +1,10 @@
+{
+  "locale": "zh-tw",
+  "walkPath": "/repo/.codewalk/tour.codewalk.json",
+  "workspaceRoot": "/repo",
+  "stepIndex": 0,
+  "stepStatus": {
+    "kind": "stale",
+    "reason": "notFound"
+  }
+}

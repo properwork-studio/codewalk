@@ -1,0 +1,14 @@
+{
+  "ok": false,
+  "errors": [
+    "title must be a non-empty string",
+    "ref must be a non-empty string",
+    "steps[0].startLine must be a positive integer",
+    "steps[0].endLine must be a positive integer",
+    "steps[0].narration must be a non-empty string",
+    "quiz[0].question must be a non-empty string",
+    "quiz[0].options must be an array of at least 2 non-empty strings",
+    "quiz[0].correctIndex must be an integer within the range of options",
+    "passThreshold must be an integer between 1 and the number of quiz questions"
+  ]
+}

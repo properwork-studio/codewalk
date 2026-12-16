@@ -1,0 +1,13 @@
+{
+  "anyAnchored": true,
+  "anyStale": false,
+  "staleCount": 0,
+  "steps": [
+    {
+      "step": {
+        "kind": "matched"
+      },
+      "items": []
+    }
+  ]
+}

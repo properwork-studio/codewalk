@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "steps[0].items must be an array"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "locale": "zh-tw",
+  "walkPath": "/repo/.codewalk/tour.codewalk.json",
+  "stepIndex": 0,
+  "stepStatus": {
+    "kind": "matched"
+  }
+}

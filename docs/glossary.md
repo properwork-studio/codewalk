@@ -49,3 +49,8 @@
 - **顯示時機**:讀者送出答案、進入 quiz 結果頁後,系統在該題的作答結果底下列出**所有**選項的文字與其解釋,並標示出正確選項與讀者實際選擇的選項——不論該題答對或答錯都會顯示,讓答對的讀者也能確認自己不是猜中的。
 - **省略時**:結果頁維持既有行為(只顯示你的答案、答錯時額外顯示正確答案),不出現任何空白區塊。
 - **與 `items` 的關係**:兩者是完全獨立的機制——`items` 是 step 內的說明元件,`optionExplanations` 是 quiz 選項的解釋,不互相影響。
+
+## 多 IDE 版本(add-jetbrains-player-core)
+
+- **VS Code 版 / JetBrains 版**:同一個產品在兩種編輯器的實作,統一這樣稱呼,不說「主版/移植版」或「extension/plugin 版」。兩版共用同一份 webview(`ui/` → `dist/webview.js`)與同一套 postMessage 協定(`shared/protocol.ts`);差別只在 host:VS Code 版是 `src/`(TypeScript),JetBrains 版是 `jetbrains/`(Kotlin)。spec 提到某版特有的行為時,用「VS Code 版為…,JetBrains 版為…」並列,不把任一版當預設。
+- **一致性 fixture(conformance fixture)**:`tests/conformance/` 底下「輸入 → 預期結果」的 golden 測試資料,涵蓋兩版 host 都得實作、而且結果必須逐字相同的純邏輯(schema 驗證、錨驗證、snippet 預覽、ask-agent prompt、計分、語言與介面語言判定)。VS Code 版由 `tests/conformance.test.ts`、JetBrains 版由 `ConformanceTest.kt` 各跑一次。預期結果由 TS 版算出(`scripts/gen-conformance-fixtures.ts`),TS 版是規格。改到上述行為卻沒更新 fixture,就是讓兩版各自漂移。

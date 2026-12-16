@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "steps must be an array with at least 1 element"
+  ]
+}

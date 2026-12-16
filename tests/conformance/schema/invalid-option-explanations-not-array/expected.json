@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "quiz[0].optionExplanations must be an array"
+  ]
+}

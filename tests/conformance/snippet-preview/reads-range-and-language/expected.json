@@ -1,0 +1,11 @@
+[
+  [
+    {
+      "itemIndex": 0,
+      "ok": true,
+      "content": "class Main {\n  void run() {}\n}",
+      "language": "java",
+      "source": "current"
+    }
+  ]
+]

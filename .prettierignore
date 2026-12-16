@@ -3,3 +3,4 @@ dist/
 .codewalk/
 *.vsix
 pnpm-lock.yaml
+tests/conformance/

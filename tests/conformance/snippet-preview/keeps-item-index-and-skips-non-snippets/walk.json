@@ -1,0 +1,52 @@
+{
+  "title": "範例導讀",
+  "ref": "a1b2c3d4",
+  "steps": [
+    {
+      "title": "t",
+      "file": "a.py",
+      "startLine": 1,
+      "endLine": 1,
+      "narration": "n",
+      "items": [
+        {
+          "kind": "tip",
+          "text": "t"
+        },
+        {
+          "kind": "snippet",
+          "label": "s",
+          "file": "a.py",
+          "startLine": 1,
+          "endLine": 2
+        },
+        {
+          "kind": "diff",
+          "label": "改了驗證邏輯",
+          "file": "a.py",
+          "startLine": 10,
+          "endLine": 12,
+          "oldStartLine": 10,
+          "diffText": " const x = 1;\n-const y = 2;\n+const y = 3;"
+        },
+        {
+          "kind": "snippet",
+          "label": "s",
+          "file": "b.unknownext",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "question": "q",
+      "options": [
+        "a",
+        "b"
+      ],
+      "correctIndex": 0
+    }
+  ]
+}

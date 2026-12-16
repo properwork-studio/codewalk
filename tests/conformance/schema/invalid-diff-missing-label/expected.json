@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "steps[0].items[0].label must be a non-empty string"
+  ]
+}

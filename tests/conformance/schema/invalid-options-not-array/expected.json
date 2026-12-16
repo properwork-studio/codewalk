@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "quiz[0].options must be an array of at least 2 non-empty strings"
+  ]
+}

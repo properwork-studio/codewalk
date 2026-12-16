@@ -1,0 +1,14 @@
+{
+  "anyAnchored": true,
+  "anyStale": true,
+  "staleCount": 1,
+  "steps": [
+    {
+      "step": {
+        "kind": "stale",
+        "reason": "fileMissing"
+      },
+      "items": []
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "quiz[0].optionExplanations[1] must be a non-empty string"
+  ]
+}

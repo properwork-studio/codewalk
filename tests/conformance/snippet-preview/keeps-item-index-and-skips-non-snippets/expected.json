@@ -1,0 +1,18 @@
+[
+  [
+    {
+      "itemIndex": 1,
+      "ok": true,
+      "content": "def f():\n    return 1",
+      "language": "python",
+      "source": "current"
+    },
+    {
+      "itemIndex": 3,
+      "ok": true,
+      "content": "raw text",
+      "language": "plaintext",
+      "source": "current"
+    }
+  ]
+]

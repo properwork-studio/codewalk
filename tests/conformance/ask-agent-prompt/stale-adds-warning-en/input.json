@@ -1,0 +1,10 @@
+{
+  "locale": "en",
+  "walkPath": "/repo/.codewalk/tour.codewalk.json",
+  "workspaceRoot": "/repo",
+  "stepIndex": 1,
+  "stepStatus": {
+    "kind": "stale",
+    "reason": "fileMissing"
+  }
+}

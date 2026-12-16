@@ -1,0 +1,49 @@
+{
+  "title": "範例導讀",
+  "ref": "a1b2c3d4",
+  "steps": {
+    "title": "x"
+  },
+  "quiz": [
+    {
+      "question": "題目 1",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "question": "題目 2",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "question": "題目 3",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "question": "題目 4",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "question": "題目 5",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    }
+  ]
+}

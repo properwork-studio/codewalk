@@ -1,0 +1,5 @@
+I'm reading step 1 ("為什麼驗證放在這裡") of this CodeWalk walk:
+Walk file: .codewalk/tour.codewalk.json (steps[0])
+This step maps to: src/viewProvider.ts:60-67
+
+Please read steps[0] of that walk file to understand this step before answering.

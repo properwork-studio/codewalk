@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "steps[0].items[0].kind must be one of tip/pitfall/todo/reference/snippet/diff"
+  ]
+}

@@ -1,0 +1,1 @@
+fun changed() = 2

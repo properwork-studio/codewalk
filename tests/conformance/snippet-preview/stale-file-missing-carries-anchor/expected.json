@@ -1,0 +1,11 @@
+[
+  [
+    {
+      "itemIndex": 0,
+      "ok": false,
+      "message": "File not found: gone.rs",
+      "anchorContent": "fn main() {}",
+      "language": "rust"
+    }
+  ]
+]

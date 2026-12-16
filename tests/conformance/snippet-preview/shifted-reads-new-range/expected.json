@@ -1,0 +1,11 @@
+[
+  [
+    {
+      "itemIndex": 0,
+      "ok": true,
+      "content": "const x = 1;\nconst y = 2;",
+      "language": "typescript",
+      "source": "current"
+    }
+  ]
+]

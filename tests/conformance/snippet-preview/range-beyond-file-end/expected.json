@@ -1,0 +1,11 @@
+[
+  [
+    {
+      "itemIndex": 0,
+      "ok": true,
+      "content": "func main() {}",
+      "language": "go",
+      "source": "current"
+    }
+  ]
+]

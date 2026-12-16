@@ -1,0 +1,9 @@
+{
+  "ok": false,
+  "errors": [
+    "title must be a non-empty string",
+    "ref must be a non-empty string",
+    "steps must be an array with at least 1 element",
+    "quiz must be an array with at least 1 question"
+  ]
+}

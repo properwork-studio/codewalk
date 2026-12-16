@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "steps[0].items[0].diffText must contain at least one added (+) or removed (-) line"
+  ]
+}

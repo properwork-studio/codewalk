@@ -14,3 +14,10 @@ build/
 # 文件的衍生檔——markdown 才是真相,HTML/PDF 只是閱讀副本,需要時重新產生
 docs/*.html
 docs/*.pdf
+
+# JetBrains 版的 Gradle 產物(jetbrains/build/ 與 jetbrains/.gradle/ 已被上方 build/、.gradle/ 涵蓋)
+jetbrains/.intellijPlatform/
+jetbrains/.kotlin/
+
+# JetBrains IDE 的專案設定(含 CodeWalk 作答紀錄所在的 workspace.xml),屬個人環境
+.idea/

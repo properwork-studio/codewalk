@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "steps[0].endLine must not be less than startLine"
+  ]
+}

@@ -1,0 +1,12 @@
+[
+  [],
+  [
+    {
+      "itemIndex": 0,
+      "ok": true,
+      "content": "line2\nline3",
+      "language": "typescript",
+      "source": "current"
+    }
+  ]
+]

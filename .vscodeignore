@@ -24,3 +24,6 @@ pnpm-workspace.yaml
 codewalk.vsix
 AGENTS.md
 CLAUDE.md
+jetbrains/**
+tests/**
+.idea/**

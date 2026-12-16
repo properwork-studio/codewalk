@@ -1,0 +1,32 @@
+{
+  "title": "範例導讀",
+  "ref": "a1b2c3d4",
+  "steps": [
+    {
+      "title": "t",
+      "file": "a.go",
+      "startLine": 1,
+      "endLine": 1,
+      "narration": "n",
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "s",
+          "file": "a.go",
+          "startLine": 2,
+          "endLine": 50
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "question": "q",
+      "options": [
+        "a",
+        "b"
+      ],
+      "correctIndex": 0
+    }
+  ]
+}

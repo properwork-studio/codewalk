@@ -46,3 +46,13 @@
 - **導讀檔視為含程式碼片段的文件**(2026-08-04,stale-step-detection change 定案):`anchor`(step/snippet 引用範圍的逐字原文)與既有的 `diffText` 都是原始碼的逐字複製,`.codewalk.json` 自此不再只是「敘述+行號」,而是連同一份程式碼快照。同一 repo 內零額外暴露(git 本來就無檔案層級權限,能 clone 就能讀到同樣內容);風險只在**人為單獨分享**這份檔案時成立(workshop、貼進 issue/Slack、獨立 docs repo 等),分享前應比照原始碼的敏感度判斷,**MVP 不為此設計脫敏或遮蔽機制**
 - **spec 書寫慣例:scenario 引號內的文案指涉繁中介面的對應元素**(2026-08-08,`add-interface-localization` change 定案)——`openspec/specs/` 既有大量 scenario 以中文引號指涉 UI 元素(如「返回列表」「找不到檔案」),雙語化後這些引號**不代表該處只能顯示這個字串**,而是指「繁體中文介面下顯示這段文字的那個元素」,英文介面為其譯文。spec 本身不因此重寫——spec 是行為合約,不規範自己的書寫方式;只有規範**顯示字串本身**的 requirement(如 `walk-player` 的「作答時間的相對顯示」)才需要在正文明確拆出語言中立的判定與各語言的對應輸出
 - **格式化紀律**(2026-08-04):專案已裝 Prettier(`.prettierrc.json`、singleQuote/printWidth 110/trailingComma all)並設定 VS Code format-on-save 使用同一套規則;AI 或人手改完 `.ts` 檔收工前務必跑 `pnpm format`,讓「已提交的排版」與「讀者存檔時觸發的排版」保持冪等——否則讀者一存檔,`git diff` 會混進大量無意義的排版變動,連帶讓 `anchor` 逐字比對誤判成內容改動(見 stale-step-detection capability)
+
+## JetBrains 版
+
+- **JetBrains 版已定案**(2026-12-16,`add-jetbrains-player-core` change)——對象是以 IntelliJ 為主力的 Java 後端團隊。
+  - **host 用 Kotlin 全部重寫,不共用 TS 核心**:不跑 Node sidecar、不在 JCEF 裡跑 host 邏輯。webview(`ui/`)兩版共用同一份 bundle,`ui/` 不為 JetBrains 改一行
+  - **同 repo**:放在 `jetbrains/`,Gradle 直接吃 `pnpm build` 的 `dist/` 產物,不複製一份 bundle 進去
+  - **plugin ID `com.properworkstudio.codewalk`,永久不改**:從磁碟安裝 zip 的使用者,之後靠同一個 ID 接上 Marketplace 的更新
+  - **發佈路徑:先發 zip,再上 Marketplace**。zip 讓團隊從磁碟安裝試用,同時送審;審核通過後改由 Marketplace 發佈
+  - **支援 2024.2 以上、只依賴 `com.intellij.modules.platform`**:IntelliJ IDEA、PyCharm 等同平台 IDE 都能裝;不設 `untilBuild`,未來版本的相容性由 CI 的 `verifyPlugin` 把關
+  - **兩份 host 實作靠一致性 fixture 防漂移**:`tests/conformance/` 的 golden case 由兩邊的測試跑同一組,不靠人工對讀

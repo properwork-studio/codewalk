@@ -1,0 +1,6 @@
+I'm reading step 2 ("Why validation lives here") of this CodeWalk walk:
+Walk file: .codewalk/tour.codewalk.json (steps[1])
+This step maps to: src/Main.java:10-12
+This code has changed since the walk was generated — the description below may not match the current code.
+
+Please read steps[1] of that walk file to understand this step before answering.

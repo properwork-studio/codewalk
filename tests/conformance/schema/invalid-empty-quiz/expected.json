@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "quiz must be an array with at least 1 question"
+  ]
+}

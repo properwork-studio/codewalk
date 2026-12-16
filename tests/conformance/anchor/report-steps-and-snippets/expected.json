@@ -1,0 +1,48 @@
+{
+  "anyAnchored": true,
+  "anyStale": true,
+  "staleCount": 2,
+  "steps": [
+    {
+      "step": {
+        "kind": "matched"
+      },
+      "items": [
+        {
+          "itemIndex": 1,
+          "status": {
+            "kind": "shifted",
+            "startLine": 2,
+            "endLine": 3
+          }
+        },
+        {
+          "itemIndex": 2,
+          "status": {
+            "kind": "stale",
+            "reason": "fileMissing"
+          }
+        },
+        {
+          "itemIndex": 3,
+          "status": {
+            "kind": "unanchored"
+          }
+        }
+      ]
+    },
+    {
+      "step": {
+        "kind": "stale",
+        "reason": "notFound"
+      },
+      "items": []
+    },
+    {
+      "step": {
+        "kind": "unanchored"
+      },
+      "items": []
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "範例導讀",
+  "ref": "a1b2c3d4",
+  "steps": [
+    {
+      "title": "t",
+      "file": "a.ts",
+      "startLine": 3,
+      "endLine": 3,
+      "narration": "n",
+      "anchor": "last"
+    }
+  ],
+  "quiz": [
+    {
+      "question": "q",
+      "options": [
+        "a",
+        "b"
+      ],
+      "correctIndex": 0
+    }
+  ]
+}

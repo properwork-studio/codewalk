@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "errors": [
+    "steps[0].startLine must be a positive integer",
+    "steps[0].endLine must be a positive integer"
+  ]
+}

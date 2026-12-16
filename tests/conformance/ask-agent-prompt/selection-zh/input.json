@@ -1,0 +1,10 @@
+{
+  "locale": "zh-tw",
+  "walkPath": "/repo/.codewalk/tour.codewalk.json",
+  "workspaceRoot": "/repo",
+  "stepIndex": 0,
+  "stepStatus": {
+    "kind": "matched"
+  },
+  "selection": "tenant 解析\n為什麼在 middleware 之前?"
+}

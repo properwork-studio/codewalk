@@ -24,6 +24,8 @@ Useful for onboarding, picking up an unfamiliar module, sanity-checking a pile o
 
 Search for `CodeWalk` in the VS Code Extensions panel. After installing, a path icon appears in the Activity Bar.
 
+**Using a JetBrains IDE?** IntelliJ IDEA, PyCharm and other JetBrains IDEs 2024.2 or later are supported too. For now it ships as a zip while the Marketplace review is pending: open Settings → Plugins → ⚙️ → **Install Plugin from Disk…**, pick `codewalk-<version>.zip`, and restart the IDE — a `CodeWalk` tool window appears on the right. Once it is on the Marketplace, existing installs pick up updates automatically.
+
 **2. Prepare a walk**
 
 Create a `.codewalk/` folder at your repo root and add a `*.codewalk.json` file ([format below](#codewalkjson-format)).
@@ -244,6 +246,17 @@ Installing the VSIX locally:
 ```bash
 pnpm package
 code --install-extension codewalk.vsix
+```
+
+### JetBrains version
+
+Requires JDK 17+ and pnpm. Gradle runs `pnpm build` first and bundles the webview into the plugin:
+
+```bash
+cd jetbrains
+./gradlew runIde        # launch a sandbox IDE with CodeWalk installed
+./gradlew test          # Kotlin tests (including the conformance fixtures shared with the VS Code version)
+./gradlew buildPlugin   # produces build/distributions/codewalk-<version>.zip
 ```
 
 ## About this project

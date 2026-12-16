@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "errors": [
+    "steps[0].terms[0].term must be a non-empty string",
+    "steps[0].terms[0].explanation must be a non-empty string",
+    "steps[0].terms[1] must be an object"
+  ]
+}

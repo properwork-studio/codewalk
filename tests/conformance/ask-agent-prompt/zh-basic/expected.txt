@@ -1,0 +1,5 @@
+我正在讀這份 CodeWalk 導讀的第 1 步「為什麼驗證放在這裡」:
+導讀檔:.codewalk/2026-08-07-tour.codewalk.json(steps[0])
+這一步對應:src/viewProvider.ts:45-52
+
+請先讀那份導讀的 steps[0] 了解這一步在講什麼,再回答。

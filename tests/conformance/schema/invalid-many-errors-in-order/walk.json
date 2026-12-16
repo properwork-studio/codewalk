@@ -1,0 +1,19 @@
+{
+  "title": "  ",
+  "steps": [
+    {
+      "title": "x",
+      "file": "a.ts",
+      "startLine": 0,
+      "endLine": 0
+    }
+  ],
+  "quiz": [
+    {
+      "question": "",
+      "options": [],
+      "correctIndex": "a"
+    }
+  ],
+  "passThreshold": 9
+}

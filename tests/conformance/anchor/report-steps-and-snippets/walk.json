@@ -1,0 +1,77 @@
+{
+  "title": "範例導讀",
+  "ref": "a1b2c3d4",
+  "steps": [
+    {
+      "title": "t",
+      "file": "a.ts",
+      "startLine": 1,
+      "endLine": 1,
+      "narration": "n",
+      "anchor": "one",
+      "items": [
+        {
+          "kind": "tip",
+          "text": "not checked"
+        },
+        {
+          "kind": "snippet",
+          "label": "s",
+          "file": "b.ts",
+          "startLine": 1,
+          "endLine": 2,
+          "anchor": "alpha\nbeta"
+        },
+        {
+          "kind": "snippet",
+          "label": "s",
+          "file": "gone.ts",
+          "startLine": 1,
+          "endLine": 1,
+          "anchor": "x"
+        },
+        {
+          "kind": "snippet",
+          "label": "s",
+          "file": "a.ts",
+          "startLine": 2,
+          "endLine": 2
+        },
+        {
+          "kind": "diff",
+          "label": "改了驗證邏輯",
+          "file": "a.ts",
+          "startLine": 10,
+          "endLine": 12,
+          "oldStartLine": 10,
+          "diffText": " const x = 1;\n-const y = 2;\n+const y = 3;"
+        }
+      ]
+    },
+    {
+      "title": "t",
+      "file": "b.ts",
+      "startLine": 1,
+      "endLine": 1,
+      "narration": "n",
+      "anchor": "not there"
+    },
+    {
+      "title": "t",
+      "file": "a.ts",
+      "startLine": 3,
+      "endLine": 3,
+      "narration": "n"
+    }
+  ],
+  "quiz": [
+    {
+      "question": "q",
+      "options": [
+        "a",
+        "b"
+      ],
+      "correctIndex": 0
+    }
+  ]
+}

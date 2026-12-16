@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "steps[0].items[0].diffText must be a non-empty string"
+  ]
+}

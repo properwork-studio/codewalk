@@ -24,6 +24,8 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 
 在 VS Code 的 Extensions 面板搜尋 `CodeWalk`。裝完左側活動列會多一個路徑圖示。
 
+**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。
+
 **2. 準備一份導讀**
 
 在 repo 根目錄開一個 `.codewalk/` 資料夾，放進 `*.codewalk.json`（[格式見下方](#codewalkjson-格式)）。
@@ -244,6 +246,17 @@ pnpm package      # 打包成 codewalk.vsix
 ```bash
 pnpm package
 code --install-extension codewalk.vsix
+```
+
+### JetBrains 版
+
+需要 JDK 17 以上與 pnpm。Gradle 會先執行 `pnpm build`，把 webview 打包進 plugin：
+
+```bash
+cd jetbrains
+./gradlew runIde        # 開一個裝好 CodeWalk 的沙盒 IDE 除錯
+./gradlew test          # Kotlin 測試（含與 VS Code 版共用的一致性 fixture）
+./gradlew buildPlugin   # 產出 build/distributions/codewalk-<版本>.zip
 ```
 
 ## 關於這個專案

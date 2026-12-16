@@ -1,0 +1,15 @@
+{
+  "anyAnchored": true,
+  "anyStale": false,
+  "staleCount": 0,
+  "steps": [
+    {
+      "step": {
+        "kind": "shifted",
+        "startLine": 4,
+        "endLine": 4
+      },
+      "items": []
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "passThreshold must be an integer between 1 and the number of quiz questions"
+  ]
+}

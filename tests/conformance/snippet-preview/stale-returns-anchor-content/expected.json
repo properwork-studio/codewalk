@@ -1,0 +1,11 @@
+[
+  [
+    {
+      "itemIndex": 0,
+      "ok": true,
+      "content": "fun original() = 1",
+      "language": "kotlin",
+      "source": "anchor"
+    }
+  ]
+]

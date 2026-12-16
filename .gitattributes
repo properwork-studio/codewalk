@@ -1,0 +1,2 @@
+# 一致性 fixture 的輸入檔要逐位元組保留(含 CRLF 的 case),不讓 git 做換行轉換
+tests/conformance/** -text

@@ -1,0 +1,9 @@
+{
+  "locale": "en",
+  "walkPath": "/elsewhere/tour.codewalk.json",
+  "workspaceRoot": "/repo",
+  "stepIndex": 0,
+  "stepStatus": {
+    "kind": "matched"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "title": "範例導讀",
+  "ref": "a1b2c3d4",
+  "steps": [
+    {
+      "title": "第一步",
+      "file": "../../../.ssh/id_rsa",
+      "startLine": 1,
+      "endLine": 1,
+      "narration": "這是入口檔案",
+      "terms": [
+        {
+          "term": "entry point",
+          "explanation": "程式進入點"
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "question": "題目 1",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "question": "題目 2",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "question": "題目 3",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "question": "題目 4",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "question": "題目 5",
+      "options": [
+        "A",
+        "B"
+      ],
+      "correctIndex": 0
+    }
+  ]
+}

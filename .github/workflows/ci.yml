@@ -1,0 +1,61 @@
+# repo 的第一支 CI(add-jetbrains-player-core design.md 決策 9)。
+# 兩個 job 都要跑:一致性 fixture 只在一邊把關,等於只守了一半。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm format:check
+      - run: pnpm test
+
+  jetbrains:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jetbrains
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - run: pnpm build
+        working-directory: .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      # verifyPlugin 會下載 2024.2 與最新正式版 IDE,先騰出 runner 的磁碟空間
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      # webview bundle 已由上一步 pnpm build 產出,Gradle 不再重跑
+      - run: ./gradlew test buildPlugin verifyPlugin -PskipWebviewBuild
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codewalk-jetbrains-plugin
+          path: jetbrains/build/distributions/*.zip

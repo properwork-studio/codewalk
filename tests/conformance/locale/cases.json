@@ -1,0 +1,50 @@
+[
+  {
+    "input": "zh-TW",
+    "locale": "zh-tw"
+  },
+  {
+    "input": "zh-tw",
+    "locale": "zh-tw"
+  },
+  {
+    "input": "zh-CN",
+    "locale": "zh-tw"
+  },
+  {
+    "input": "zh",
+    "locale": "zh-tw"
+  },
+  {
+    "input": "zh-Hant",
+    "locale": "zh-tw"
+  },
+  {
+    "input": "ZH-HK",
+    "locale": "zh-tw"
+  },
+  {
+    "input": "en",
+    "locale": "en"
+  },
+  {
+    "input": "en-US",
+    "locale": "en"
+  },
+  {
+    "input": "ja",
+    "locale": "en"
+  },
+  {
+    "input": "de",
+    "locale": "en"
+  },
+  {
+    "input": "",
+    "locale": "en"
+  },
+  {
+    "input": null,
+    "locale": "en"
+  }
+]

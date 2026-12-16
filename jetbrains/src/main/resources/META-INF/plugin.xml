@@ -1,0 +1,72 @@
+<!-- JetBrains 版 CodeWalk。plugin id 永久不改:從磁碟安裝的使用者靠它接上 Marketplace 的更新。 -->
+<idea-plugin>
+    <id>com.properworkstudio.codewalk</id>
+    <name>CodeWalk</name>
+    <vendor email="properworkstudio@gmail.com" url="https://github.com/properwork-studio/codewalk">Properwork Studio</vendor>
+    <description><![CDATA[
+    <p>
+      <b>CodeWalk</b> is an interactive codebase walkthrough player. It reads walk files from your
+      repository (<code>.codewalk/*.codewalk.json</code>) and guides you through the code step by step,
+      like a mentor sitting next to you.
+    </p>
+    <p>
+      Useful for onboarding, picking up an unfamiliar module, reviewing a large diff, or making sense of
+      AI-generated code.
+    </p>
+
+    <h3>Features</h3>
+    <ul>
+      <li><b>Step-by-step walkthrough</b>: each step opens the right file and selects the right lines.
+        Focus stays in the panel, so you can keep your hands on the arrow keys.</li>
+      <li><b>Glossary terms</b>: collapsible explanations attached to each step.</li>
+      <li><b>Supporting content</b>: tips, common pitfalls, todos, external references, code snippets and diffs.</li>
+      <li><b>Syntax highlighting that follows your editor color scheme</b>. The panel also follows the IDE theme.</li>
+      <li><b>Quizzes</b>: test your understanding at the end of a walk. Every option explains why it is right or wrong.</li>
+      <li><b>Staleness detection</b>: if code has only moved, steps follow it automatically. If the content
+        changed, the step is flagged as stale.</li>
+      <li><b>Interface language</b>: Traditional Chinese or English, based on the IDE display language.</li>
+    </ul>
+
+    <h3>Getting started</h3>
+    <ol>
+      <li>Add a <code>.codewalk/</code> folder at your project root with one or more <code>*.codewalk.json</code> files
+        (<a href="https://github.com/properwork-studio/codewalk#codewalkjson-format">format reference</a>).</li>
+      <li>Open the <b>CodeWalk</b> tool window on the right side and pick a walk.</li>
+      <li>Use <code>→</code>/<code>↓</code> for the next step, <code>←</code>/<code>↑</code> for the previous step,
+        <code>Home</code> to reveal the current step's code, and <code>Esc</code> to return to the list.</li>
+    </ol>
+    <p>
+      CodeWalk is a player only and does not generate walks. You can write them by hand or with any AI
+      assistant. See <a href="https://github.com/properwork-studio/codewalk/blob/main/docs/authoring-walks.md">Authoring walks</a>.
+    </p>
+
+    <h3>Privacy</h3>
+    <p>
+      CodeWalk works fully offline. It does not collect, send or store any personal data. Quiz answers are
+      saved only on your machine.
+    </p>
+
+    <p>
+      Open source under the MIT License ·
+      <a href="https://github.com/properwork-studio/codewalk">GitHub</a> ·
+      <a href="https://github.com/properwork-studio/codewalk/issues">Report an issue</a>
+    </p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <resource-bundle>messages.CodeWalkBundle</resource-bundle>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="CodeWalk" anchor="right" icon="/icons/codewalk.svg"
+                    factoryClass="com.properworkstudio.codewalk.CodeWalkToolWindowFactory"/>
+    </extensions>
+
+    <!-- 動作文字取自 CodeWalkBundle 的 action.<id>.text,隨 IDE 語言包切換 -->
+    <actions>
+        <action id="CodeWalk.OpenWalk" class="com.properworkstudio.codewalk.actions.OpenWalkAction"/>
+        <action id="CodeWalk.NextStep" class="com.properworkstudio.codewalk.actions.NextStepAction"/>
+        <action id="CodeWalk.PrevStep" class="com.properworkstudio.codewalk.actions.PrevStepAction"/>
+        <action id="CodeWalk.RevealCurrentStep" class="com.properworkstudio.codewalk.actions.RevealCurrentStepAction"/>
+    </actions>
+</idea-plugin>

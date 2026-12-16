@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "regenerateHint must be a non-empty string"
+  ]
+}

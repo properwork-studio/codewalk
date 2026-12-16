@@ -1,0 +1,174 @@
+[
+  {
+    "file": "src/file.ts",
+    "language": "typescript"
+  },
+  {
+    "file": "src/file.tsx",
+    "language": "typescript"
+  },
+  {
+    "file": "src/file.js",
+    "language": "javascript"
+  },
+  {
+    "file": "src/file.jsx",
+    "language": "javascript"
+  },
+  {
+    "file": "src/file.json",
+    "language": "json"
+  },
+  {
+    "file": "src/file.py",
+    "language": "python"
+  },
+  {
+    "file": "src/file.go",
+    "language": "go"
+  },
+  {
+    "file": "src/file.rs",
+    "language": "rust"
+  },
+  {
+    "file": "src/file.java",
+    "language": "java"
+  },
+  {
+    "file": "src/file.kt",
+    "language": "kotlin"
+  },
+  {
+    "file": "src/file.kts",
+    "language": "kotlin"
+  },
+  {
+    "file": "src/file.groovy",
+    "language": "groovy"
+  },
+  {
+    "file": "src/file.gradle",
+    "language": "groovy"
+  },
+  {
+    "file": "src/file.scala",
+    "language": "scala"
+  },
+  {
+    "file": "src/file.dart",
+    "language": "dart"
+  },
+  {
+    "file": "src/file.swift",
+    "language": "swift"
+  },
+  {
+    "file": "src/file.cs",
+    "language": "csharp"
+  },
+  {
+    "file": "src/file.c",
+    "language": "c"
+  },
+  {
+    "file": "src/file.h",
+    "language": "c"
+  },
+  {
+    "file": "src/file.cpp",
+    "language": "cpp"
+  },
+  {
+    "file": "src/file.cc",
+    "language": "cpp"
+  },
+  {
+    "file": "src/file.cxx",
+    "language": "cpp"
+  },
+  {
+    "file": "src/file.hpp",
+    "language": "cpp"
+  },
+  {
+    "file": "src/file.hh",
+    "language": "cpp"
+  },
+  {
+    "file": "src/file.hxx",
+    "language": "cpp"
+  },
+  {
+    "file": "src/file.php",
+    "language": "php"
+  },
+  {
+    "file": "src/file.rb",
+    "language": "ruby"
+  },
+  {
+    "file": "src/file.sql",
+    "language": "sql"
+  },
+  {
+    "file": "src/file.css",
+    "language": "css"
+  },
+  {
+    "file": "src/file.html",
+    "language": "html"
+  },
+  {
+    "file": "src/file.md",
+    "language": "markdown"
+  },
+  {
+    "file": "src/file.sh",
+    "language": "bash"
+  },
+  {
+    "file": "src/file.bash",
+    "language": "bash"
+  },
+  {
+    "file": "src/file.yml",
+    "language": "yaml"
+  },
+  {
+    "file": "src/file.yaml",
+    "language": "yaml"
+  },
+  {
+    "file": "src/Main.JAVA",
+    "language": "java"
+  },
+  {
+    "file": "build.gradle.kts",
+    "language": "kotlin"
+  },
+  {
+    "file": "Makefile",
+    "language": "plaintext"
+  },
+  {
+    "file": ".bashrc",
+    "language": "plaintext"
+  },
+  {
+    "file": "src.v2/Makefile",
+    "language": "plaintext"
+  },
+  {
+    "file": "archive.tar.gz",
+    "language": "plaintext"
+  },
+  {
+    "file": "noext.",
+    "language": "plaintext"
+  },
+  {
+    "file": "",
+    "language": "plaintext"
+  }
+]

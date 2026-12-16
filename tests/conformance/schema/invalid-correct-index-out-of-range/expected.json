@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "errors": [
+    "quiz[0].correctIndex must be an integer within the range of options"
+  ]
+}
