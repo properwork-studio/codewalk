@@ -11,6 +11,8 @@ import com.properworkstudio.codewalk.schema.ValidationResult
 import com.properworkstudio.codewalk.schema.resolvePassThreshold
 import com.properworkstudio.codewalk.schema.scoreQuiz
 import com.properworkstudio.codewalk.schema.validateCodewalk
+import com.properworkstudio.codewalk.selfcheck.GitQueries
+import com.properworkstudio.codewalk.selfcheck.checkWalk
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -140,6 +142,26 @@ class ConformanceTest {
                 put("passed", score.passed)
             }
             assertJsonEquals(readJson(dir.resolve("expected.json")), actual, dir.fileName.toString())
+        }
+    }
+
+    @TestFactory
+    fun selfcheck(): List<DynamicTest> = caseDirs("selfcheck").map { dir ->
+        DynamicTest.dynamicTest(dir.fileName.toString()) {
+            val git = readJson(dir.resolve("git.json")).jsonObject
+            val commits = (git.getValue("commits") as JsonArray).map { it.jsonPrimitive.content }
+            val head = git.getValue("head").let { if (it is JsonPrimitive && it.isString) it.content else null }
+            val fakeGit = GitQueries(
+                isRepo = { git.getValue("isRepo").jsonPrimitive.booleanOrNull!! },
+                commitExists = { it in commits },
+                head = { head },
+            )
+            val result = checkWalk(dir.resolve("walk.txt").toString(), dir.resolve("files").toString(), fakeGit)
+            assertJsonEquals(
+                readJson(dir.resolve("expected.json")),
+                result.toJson(includeWalk = false, includeMessage = false),
+                dir.fileName.toString(),
+            )
         }
     }
 

@@ -1,0 +1,17 @@
+{
+  "ok": false,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  },
+  "findings": [
+    {
+      "severity": "error",
+      "code": "line-out-of-range",
+      "path": "steps[0]",
+      "file": "a.ts",
+      "startLine": 1,
+      "endLine": 3
+    }
+  ]
+}

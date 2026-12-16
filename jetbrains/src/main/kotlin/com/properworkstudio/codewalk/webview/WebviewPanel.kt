@@ -3,7 +3,7 @@
  *
  * - 資源:`http://codewalk.local/` 底下的請求由 request handler 回應,`index.html` 是
  *   當下組出的 HTML,其餘對應到 jar 內 `webview/` 的檔案(`pnpm build` 的產物)
- * - JS → Kotlin:`JBCefJSQuery`,由 shim 的 `postMessage` 呼叫
+ * - JS → Kotlin:`JBCefJSQuery`,由 shim 的 `postMessage` 呼叫;另一個 query 由 shim 的 `setState` 呼叫
  * - Kotlin → JS:`executeJavaScript` 觸發 `message` 事件
  *
  * 只負責傳輸,不解讀訊息內容;分派與狀態都在 [com.properworkstudio.codewalk.WalkPlayerController]。
@@ -34,17 +34,20 @@ import javax.swing.JComponent
 private val LOG = logger<WebviewPanel>()
 
 /**
- * @param htmlProvider 依 `JBCefJSQuery` 產生的送訊息程式碼組出 HTML;每次載入頁面時呼叫,
- * 讓初始主題變數與介面語言取當下的值
+ * @param htmlProvider 依 `JBCefJSQuery` 產生的送訊息與送 state 程式碼組出 HTML;每次載入頁面時呼叫,
+ * 讓初始主題變數、介面語言與還原用的 state 取當下的值
  * @param onMessage webview 送來的原始 JSON 字串;在 JCEF 的執行緒上呼叫,不在 EDT
+ * @param onState shim 的 `setState` 送來的 state(JSON 字串);同樣在 JCEF 的執行緒上呼叫
  */
 class WebviewPanel(
     parent: Disposable,
-    private val htmlProvider: (postMessageJs: String) -> String,
+    private val htmlProvider: (postMessageJs: String, stateQueryJs: String) -> String,
     private val onMessage: (String) -> Unit,
+    private val onState: (String) -> Unit,
 ) : Disposable {
     private val browser = JBCefBrowser()
     private val query = JBCefJSQuery.create(browser as JBCefBrowserBase)
+    private val stateQuery = JBCefJSQuery.create(browser as JBCefBrowserBase)
 
     /** tool window 要放的 Swing 元件。 */
     val component: JComponent get() = browser.component
@@ -53,8 +56,13 @@ class WebviewPanel(
         Disposer.register(parent, this)
         Disposer.register(this, browser)
         Disposer.register(this, query)
+        Disposer.register(this, stateQuery)
         query.addHandler { message ->
             onMessage(message)
+            null
+        }
+        stateQuery.addHandler { state ->
+            onState(state)
             null
         }
         browser.jbCefClient.addRequestHandler(ResourceRequestHandler(), browser.cefBrowser)
@@ -100,7 +108,7 @@ class WebviewPanel(
 
     private fun resourceFor(name: String): CefResourceHandler {
         if (name == "index.html") {
-            return BytesResourceHandler(htmlProvider(query.inject("payload")).toByteArray(Charsets.UTF_8), "text/html")
+            return BytesResourceHandler(htmlProvider(query.inject("payload"), stateQuery.inject("stateJson")).toByteArray(Charsets.UTF_8), "text/html")
         }
         val mime = MIME_TYPES[name.substringAfterLast('.')]
         val bytes = if (mime != null && '/' !in name) {

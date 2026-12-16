@@ -144,9 +144,10 @@ repo root 的取法:IDE 入口一律用 `project.basePath`,與 VS Code 指令用
 
 產生器、`tests/conformance.test.ts`、`ConformanceTest.kt` 各加一個分支。
 
-### 6. 自檢結果清單：首次使用時才註冊的底部工具視窗
+### 6. 自檢結果清單：首次使用時才出現的底部工具視窗
 
-- **註冊方式**:不在 `plugin.xml` 宣告，第一次執行自檢時以 `ToolWindowManager.registerToolWindow` 註冊 id `CodeWalk Self-Check`,錨點在底部，與 Problems、Run 同區。之後重複使用同一個。
+- **註冊方式**:在 `plugin.xml` 靜態宣告 id `CodeWalk Self-Check`,錨點在底部，與 Problems、Run 同區。factory 的 `shouldBeAvailable` 回傳 false,所以預設沒有按鈕;第一次顯示結果時才設為 `isAvailable = true`。
+  - apply 時修訂：原本規劃第一次執行時以 `ToolWindowManager.registerToolWindow` 動態註冊，但 `verifyPlugin` 指出 2024.2 的 `registerToolWindow(RegisterToolWindowTask)` 是 internal 兼 override-only,配套的 `unregisterToolWindow` 也已 deprecated。改成靜態宣告加上「預設不可用」,目標(沒用過自檢的讀者看不到按鈕)不變，卸載時也由平台自動清理。
 - **內容**是 Swing 元件，不用 JCEF:
   - 頂部一行摘要，文案沿用既有 key `selfCheck.summaryPassed`/`selfCheck.summaryFailed`。
   - 下方是 `Tree`,分「錯誤」「警告」兩組節點。
@@ -159,7 +160,7 @@ repo root 的取法:IDE 入口一律用 `project.basePath`,與 VS Code 指令用
 
 替代方案與理由:
 
-- **在 `plugin.xml` 靜態宣告工具視窗**:沒用過自檢的讀者也會一直看到按鈕，所以不採用。
+- **在 `plugin.xml` 靜態宣告且預設可用**:沒用過自檢的讀者也會一直看到按鈕，所以不採用(改為預設不可用，見上方的修訂)。
 - **作為 CodeWalk 工具視窗的第二個分頁**:播放器在右側，切到分頁就看不到播放中的步驟。讀者修完導讀後通常想同時看兩者，所以不採用。
 - **接 IDE 內建 Problems 視圖的擴充點**:相關 API 在 2024.2 仍標為 internal / experimental,`verifyPlugin` 會報，所以不採用。
 
@@ -175,7 +176,7 @@ repo root 的取法:IDE 入口一律用 `project.basePath`,與 VS Code 指令用
 - **[風險] shim state 經 JSQuery 傳輸的量**:state 包含整份 quiz 作答與展開清單，通常只有幾 KB → 200ms 節流加上只存字串，不解析。若未來 state 變大，再改成只在 `visibilitychange` 時送出。
 - **[取捨] 細節狀態只在記憶體** → IDE 重啟後不還原捲動與術語展開，只靠閱讀進度回到步驟，與 VS Code 版跨重啟的行為相同(VS Code 的 webview state 跨重啟也不保證)。
 - **[風險] 頁面重新載入很難手動觸發** → 手動驗證時透過 registry 開啟 JCEF DevTools(`ide.browser.jcef.contextMenu.devTools.enabled`),在 DevTools 裡重新整理。tasks 的手動 checklist 會寫明步驟。
-- **[風險] 動態註冊的工具視窗在 plugin 卸載時殘留** → 註冊時把 parent disposable 設為 project 層 service,plugin 卸載時會一併 unregister。
+- **[取捨] 結果清單的「可用」狀態不跨 IDE 重啟** → 重啟後按鈕再次隱藏，下次自檢時才出現。清單本來就不留存結果，所以可以接受。
 - **[取捨] 自檢不經過 inbox** → 讀者在自檢執行中切換步驟不會被阻塞。但如果自檢的對象是「播放中的導讀」,取路徑的瞬間與實際檢查之間可能已換了導讀。這種情況只會檢查到觸發當下的那份，可以接受。
 
 ## Migration Plan

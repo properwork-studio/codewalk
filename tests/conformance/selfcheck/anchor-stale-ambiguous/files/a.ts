@@ -1,0 +1,4 @@
+x
+dup
+y
+dup

@@ -6,6 +6,7 @@ package com.properworkstudio.codewalk
 
 import com.properworkstudio.codewalk.protocol.AttemptSummary
 import com.properworkstudio.codewalk.protocol.WalkFileSummary
+import com.properworkstudio.codewalk.protocol.WalkProgressSummary
 import com.properworkstudio.codewalk.schema.ValidationResult
 import com.properworkstudio.codewalk.schema.validateCodewalk
 import kotlinx.serialization.json.Json
@@ -51,10 +52,12 @@ fun loadCodewalkFile(filePath: String): ValidationResult {
  * 組出導讀列表畫面的資料。驗證失敗的檔案仍會列出(標題退回檔名),讓讀者點進去看到錯誤訊息。
  *
  * @param getAttempt 查詢該導讀的最後作答紀錄
+ * @param getProgress 查詢該導讀留存的閱讀進度;有值時 webview 顯示接續入口
  */
 fun listWalkFiles(
     workspaceRoot: String,
     getAttempt: (filePath: String, ref: String) -> AttemptSummary? = { _, _ -> null },
+    getProgress: (filePath: String, ref: String) -> WalkProgressSummary? = { _, _ -> null },
 ): List<WalkFileSummary> = findCodewalkFiles(workspaceRoot).map { filePath ->
     val result = try {
         loadCodewalkFile(filePath)
@@ -62,7 +65,8 @@ fun listWalkFiles(
         null
     }
     if (result is ValidationResult.Valid) {
-        WalkFileSummary(filePath, result.value.title, getAttempt(filePath, result.value.ref))
+        val ref = result.value.ref
+        WalkFileSummary(filePath, result.value.title, getAttempt(filePath, ref), getProgress(filePath, ref))
     } else {
         WalkFileSummary(filePath, Paths.get(filePath).fileName.toString())
     }

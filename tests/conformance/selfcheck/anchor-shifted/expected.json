@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "summary": {
+    "errors": 0,
+    "warnings": 1
+  },
+  "findings": [
+    {
+      "severity": "warning",
+      "code": "anchor-shifted",
+      "path": "steps[0]",
+      "file": "a.ts",
+      "startLine": 2,
+      "endLine": 2
+    }
+  ]
+}

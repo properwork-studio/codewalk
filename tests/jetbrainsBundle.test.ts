@@ -34,6 +34,12 @@ const SHARED_KEYS: TranslationKey[] = [
   'askAgent.promptStale',
   'askAgent.promptSelectionLabel',
   'askAgent.promptInstruction',
+  'selfCheck.commandTitle',
+  'selfCheck.pickWalkPrompt',
+  'selfCheck.noWalksFound',
+  'selfCheck.summaryPassed',
+  'selfCheck.summaryFailed',
+  'selfCheck.toolError',
 ];
 
 afterAll(() => setLocale('en'));
@@ -50,6 +56,11 @@ describe('JetBrains bundle matches shared/i18n.ts', () => {
       setLocale(locale);
       // 不帶參數時 t() 回傳原始模板,佔位符 {name} 保持原樣,可以直接逐字比對
       expect(bundle.get(key)).toBe(t(key));
+    });
+
+    it(`${file}: the self-check action is named like the VS Code command`, () => {
+      setLocale(locale);
+      expect(bundle.get('action.CodeWalk.SelfCheckWalk.text')).toBe(t('selfCheck.commandTitle'));
     });
   }
 });

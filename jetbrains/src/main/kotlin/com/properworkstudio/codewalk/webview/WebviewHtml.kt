@@ -22,22 +22,27 @@ fun newNonce(): String {
 
 /**
  * @param postMessageJs 把 JS 變數 `payload`(字串)送給 host 的程式碼,即 `JBCefJSQuery.inject("payload")` 的結果
+ * @param stateQueryJs 把 JS 變數 `stateJson`(`setState` 的值序列化後的字串)送給 host 的程式碼;
+ * 和 [postMessageJs] 是不同的 query,state 同步不混進 webview 的協定訊息(design.md 決策 2)
  * @param themeVars 初始的 `--vscode-*` 變數值;之後的更新走 [themeUpdateScript]
  * @param dark 初始深淺,決定 `<body>` 的 `vscode-dark`/`vscode-light` class(`theme.css` 靠它選疊色)
+ * @param initialState host 保管的上一份 state(JSON 字串);頁面重新載入後 `getState()` 由它還原,null 表示沒有
  */
 fun buildWebviewHtml(
     nonce: String,
     htmlLang: String,
     postMessageJs: String,
+    stateQueryJs: String,
     themeVars: Map<String, String>,
     dark: Boolean,
+    initialState: String?,
 ): String = """<!DOCTYPE html>
 <html lang="$htmlLang">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src $RESOURCE_ORIGIN; font-src $RESOURCE_ORIGIN; script-src 'nonce-$nonce';" />
   <script nonce="$nonce">
-${shimScript(postMessageJs, themeVars, dark)}
+${shimScript(postMessageJs, stateQueryJs, themeVars, dark, initialState)}
   </script>
   <!-- codicon.css 要先載入,theme.css 排在後面,尺寸覆寫才會生效(原因見 viewProvider.ts 的 getHtml())。 -->
   <link href="$RESOURCE_ORIGIN/codicon.css" rel="stylesheet" />
@@ -54,18 +59,41 @@ ${shimScript(postMessageJs, themeVars, dark)}
  *
  * 主題變數用 CSSOM(`style.setProperty`)寫在 `<html>` 上,不插入 `<style>` 元素——
  * CSP 只允許 nonce script,CSSOM 操作不受 `style-src` 限制,和 VS Code 注入變數的方式相同。
- * `getState`/`setState` 只存在這個瀏覽器的記憶體;tool window 隱藏時瀏覽器不會被釋放,效果等同 `retainContextWhenHidden`。
+ *
+ * `getState`/`setState`:tool window 隱藏時瀏覽器不會被釋放,記憶體裡的 state 自然保留;
+ * 頁面真的重新載入時記憶體清空,所以 `setState` 也把 state 送給 host 保管,下次組頁面時
+ * 再以 [initialState] 注入。`ui/main.ts` 捲動時會頻繁呼叫 `setState`,以 200ms 節流,
+ * 每個區間只送最後一份。
  */
-private fun shimScript(postMessageJs: String, themeVars: Map<String, String>, dark: Boolean): String = """
+private fun shimScript(
+    postMessageJs: String,
+    stateQueryJs: String,
+    themeVars: Map<String, String>,
+    dark: Boolean,
+    initialState: String?,
+): String = """
 (function () {
-  let state;
+  function restoreState(json) {
+    try { return JSON.parse(json); } catch (e) { return undefined; }
+  }
+  let state = ${initialState?.let { "restoreState(${jsStringLiteral(it)})" } ?: "undefined"};
+  let stateTimer;
   const api = {
     postMessage: function (message) {
       const payload = JSON.stringify(message);
       $postMessageJs
     },
     getState: function () { return state; },
-    setState: function (s) { state = s; },
+    setState: function (s) {
+      state = s;
+      if (stateTimer) return;
+      stateTimer = setTimeout(function () {
+        stateTimer = undefined;
+        const stateJson = JSON.stringify(state);
+        if (stateJson === undefined) return;
+        $stateQueryJs
+      }, 200);
+    },
   };
   window.acquireVsCodeApi = function () { return api; };
 
@@ -85,6 +113,12 @@ private fun shimScript(postMessageJs: String, themeVars: Map<String, String>, da
   window.__codewalkApplyTheme(${JsonObject(themeVars.mapValues { JsonPrimitive(it.value) })}, ${dark});
 })();
 """
+
+/**
+ * 把任意字串寫成可直接嵌進 `<script>` 的 JS 字串字面值。`<` 改寫成 `<`,
+ * 內容含 `</script>` 也不會提早結束 script 元素。
+ */
+private fun jsStringLiteral(value: String): String = JsonPrimitive(value).toString().replace("<", "\\u003c")
 
 /** host → webview 的訊息派送,和 VS Code 的 `webview.postMessage` 一樣觸發 `window` 的 `message` 事件。 */
 fun dispatchMessageScript(messageJson: String): String =

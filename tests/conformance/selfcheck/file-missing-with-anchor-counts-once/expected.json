@@ -1,0 +1,15 @@
+{
+  "ok": false,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  },
+  "findings": [
+    {
+      "severity": "error",
+      "code": "file-missing",
+      "path": "steps[0]",
+      "file": "gone.ts"
+    }
+  ]
+}

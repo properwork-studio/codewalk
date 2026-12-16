@@ -100,8 +100,16 @@ class MessagesTest {
         )
         assertEquals("walkRestored", json(HostToWebviewMessage.WalkLoaded(walk, 0, false, report, emptyList(), restored = true))["type"].toString().trim('"'))
         assertEquals(
-            Json.parseToJsonElement("""{"type":"walkFileList","files":[{"path":"/a","title":"A","lastAttempt":{"at":5,"score":1,"total":2,"passed":false}},{"path":"/b","title":"B"}]}"""),
-            json(HostToWebviewMessage.WalkFileList(listOf(WalkFileSummary("/a", "A", AttemptSummary(5, 1, 2, false)), WalkFileSummary("/b", "B")))),
+            Json.parseToJsonElement("""{"type":"walkFileList","files":[{"path":"/a","title":"A","lastAttempt":{"at":5,"score":1,"total":2,"passed":false}},{"path":"/b","title":"B"},{"path":"/c","title":"C","progress":{"stepIndex":3}}]}"""),
+            json(
+                HostToWebviewMessage.WalkFileList(
+                    listOf(
+                        WalkFileSummary("/a", "A", AttemptSummary(5, 1, 2, false)),
+                        WalkFileSummary("/b", "B"),
+                        WalkFileSummary("/c", "C", progress = WalkProgressSummary(3)),
+                    ),
+                ),
+            ),
         )
         assertEquals(
             Json.parseToJsonElement("""{"type":"stepChanged","stepIndex":2,"snippetPreviews":[{"itemIndex":0,"ok":false,"message":"m","anchorContent":"a","language":"go"}]}"""),

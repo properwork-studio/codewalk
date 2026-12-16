@@ -13,7 +13,7 @@
 
 對應 `reading-progress` 的以下 requirement:「閱讀進度跨工作階段留存」(含 JetBrains scenario)、「導讀列表顯示接續入口」、「接續上次的閱讀進度」、「恢復閱讀位置不改動編輯器」、「走完 quiz 後重置進度」。
 
-- [ ] 1.1(AFK, TDD)新增 `ProgressStore.kt`(design.md 決策 1):
+- [x] 1.1(AFK, TDD)新增 `ProgressStore.kt`(design.md 決策 1):
   - workspace 層的 `PersistentStateComponent`,key 為導讀的相對路徑，值為 `{ ref, stepIndex }`。
   - 提供 `get`(ref 不符時回傳 null)、`record`、`clear`。
   - `getState()` 的同步與回傳複本做法照 `AttemptStore`。
@@ -23,7 +23,7 @@
     - 兩份導讀互不覆蓋
     - clear 後回傳 null
     - state 序列化後還原
-- [ ] 1.2(AFK)把進度接進 `WalkPlayerController.kt`,行為照 `viewProvider.ts`:
+- [x] 1.2(AFK)把進度接進 `WalkPlayerController.kt`,行為照 `viewProvider.ts`:
   - `setStep` 時記錄進度。
   - `loadWalk(resume = true)` 取進度並夾到有效範圍，不跳轉編輯器。
   - `handleQuizSubmitted` 先記作答、再清除進度，兩段各自 try/catch,失敗只寫 log。
@@ -34,13 +34,13 @@
     - 觸發接續後停在第 3 步，編輯器沒有被切換。
     - 送出 quiz 後接續入口消失。
     - 關閉沙盒 IDE 再重開，接續入口仍在。
-- [ ] 1.3(AFK)以 `listWalkFiles` 的單元測試，補上「進度的 ref 不符時不帶 `progress`」與「步驟超出範圍時夾到最後一步」的夾值邏輯。若夾值寫在 controller 內，就抽出純函式再測。**驗證**:對應 spec 的「ref 不符時視同沒有進度」「留存的步驟超出範圍」兩個 scenario,有各自的測試且綠燈。
+- [x] 1.3(AFK)以 `listWalkFiles` 的單元測試，補上「進度的 ref 不符時不帶 `progress`」與「步驟超出範圍時夾到最後一步」的夾值邏輯。若夾值寫在 controller 內，就抽出純函式再測。**驗證**:對應 spec 的「ref 不符時視同沒有進度」「留存的步驟超出範圍」兩個 scenario,有各自的測試且綠燈。
 
 ## 2. 頁面重新載入後還原細節狀態
 
 對應 `reading-progress`「面板重建後還原閱讀位置」的 JetBrains scenario,以及「閱讀位置的細節狀態保留」。
 
-- [ ] 2.1(AFK, TDD)修改 `webview/WebviewHtml.kt`(design.md 決策 2):
+- [x] 2.1(AFK, TDD)修改 `webview/WebviewHtml.kt`(design.md 決策 2):
   - shim 的初始 `state` 改由參數注入，可為 null。
   - `setState` 經獨立的 query 函式送出，以 trailing 200ms 節流。
   - `buildWebviewHtml` 多吃 `initialState` 與 `stateQueryJs` 兩個參數。
@@ -48,7 +48,7 @@
     - 注入的 state 字串會正確跳脫，含 `</script>` 也不會截斷 script。
     - `initialState` 為 null 時 shim 的 state 是 `undefined`。
     - 產出的 HTML 仍通過既有的 CSP/nonce 斷言。
-- [ ] 2.2(AFK)接線，讓 controller 能保存並注入 state:
+- [x] 2.2(AFK)接線，讓 controller 能保存並注入 state:
   - `WebviewPanel.kt` 建立第二個 `JBCefJSQuery`,收到的 state 轉交 controller。
   - controller 以記憶體欄位保存 state,並在 `buildHtml` 時注入。
   - `BackToList` 時清空 state。
@@ -61,30 +61,30 @@
 
 對應 `walk-selfcheck`「三個入口的判定結果一致」的 JetBrains scenario,以及結構、程式碼位置、錨定內容、釘住的 commit 這四層的既有 requirement。
 
-- [ ] 3.1(AFK, TDD)TS 端:`src/selfCheck/checks.ts` 的 `checkRef` 與 `index.ts` 的 `checkWalk` 改吃一個可選的 git 查詢參數(design.md 決策 4),預設值是現有的 `execFile` 實作。三個呼叫端(CLI、`selfCheckCommand.ts`、`mcpServer.ts`)都不改。**驗證**:
+- [x] 3.1(AFK, TDD)TS 端:`src/selfCheck/checks.ts` 的 `checkRef` 與 `index.ts` 的 `checkWalk` 改吃一個可選的 git 查詢參數(design.md 決策 4),預設值是現有的 `execFile` 實作。三個呼叫端(CLI、`selfCheckCommand.ts`、`mcpServer.ts`)都不改。**驗證**:
   - `pnpm test` 全綠，包含既有的 `src/selfCheck/index.test.ts`、`src/cli.test.ts`。
   - 新增一組以假 git 查詢跑完 ref 層四個 scenario 的測試。
   - `pnpm format` 後無差異。
-- [ ] 3.2(AFK)新增 fixture 類別 `tests/conformance/selfcheck/`(design.md 決策 5):
+- [x] 3.2(AFK)新增 fixture 類別 `tests/conformance/selfcheck/`(design.md 決策 5):
   - 產生器 `scripts/gen-conformance-fixtures.ts` 加 `genSelfCheck()`,`tests/conformance.test.ts` 加對應 runner。
   - 案例涵蓋決策 5 列出的全部情境。
   - `expected.json` 略去 `message` 與 `walk`。
   - `walk.txt` 若需要例外設定，就補進 `.prettierignore`/`.gitattributes`。
   - **驗證**:執行產生器後 `git status` 只出現新 fixture,TS runner 綠燈。
-- [ ] 3.3(AFK, TDD)Kotlin 移植 `selfcheck/`:`Findings.kt`、`SelfCheckError.kt`、`Checks.kt`、`SelfCheck.kt`,`checkWalk` 的 git 查詢以參數注入，預設走 `GeneralCommandLine`。
+- [x] 3.3(AFK, TDD)Kotlin 移植 `selfcheck/`:`Findings.kt`、`SelfCheckError.kt`、`Checks.kt`、`SelfCheck.kt`,`checkWalk` 的 git 查詢以參數注入，預設走 `GeneralCommandLine`。
   - 錨定層呼叫既有的 `AnchorCheck.kt`。
   - 讀檔切行要與 `split('\n')` 相同。
   - `extractSchemaErrorPath` 移植同一條 regex。
   - `ConformanceTest.kt` 加上 `selfcheck` 類別。
   - **驗證**:`./gradlew test` 綠燈，fixture 每一案的 findings(去掉 message)與 TS 逐項相等。另以單元測試確認，預設的 git 查詢在非 git 目錄下回報「不是 repo」。
-- [ ] 3.4(AFK, TDD)移植 `SelfCheckTarget.kt`,優先順序為:作用中編輯器的 `.codewalk.json` → 播放中的導讀 → 需要選擇。**驗證**:Kotlin 單元測試對應 `src/selfCheckTarget.test.ts` 的每一筆案例。
-- [ ] 3.5(AFK)更新 CLAUDE.md 的「一致性 fixture 紀律」,在需同步的行為清單加上「自檢判定」。**驗證**:CLAUDE.md ≤120 行。
+- [x] 3.4(AFK, TDD)移植 `SelfCheckTarget.kt`,優先順序為:作用中編輯器的 `.codewalk.json` → 播放中的導讀 → 需要選擇。**驗證**:Kotlin 單元測試對應 `src/selfCheckTarget.test.ts` 的每一筆案例。
+- [x] 3.5(AFK)更新 CLAUDE.md 的「一致性 fixture 紀律」,在需同步的行為清單加上「自檢判定」。**驗證**:CLAUDE.md ≤120 行。
 
 ## 4. 自檢動作與結果清單
 
 對應 `jetbrains-integration`「CodeWalk 動作可由 IDE 的動作搜尋觸發」(MODIFIED)與「自檢結果呈現在專屬的結果清單」,以及 `walk-selfcheck`「編輯器內可對導讀執行自檢並看到結果」(含「讀者取消選擇」與 JetBrains scenario)。
 
-- [ ] 4.1(AFK)在 `plugin.xml` 註冊動作 `CodeWalk.SelfCheckWalk`:
+- [x] 4.1(AFK)在 `plugin.xml` 註冊動作 `CodeWalk.SelfCheckWalk`:
   - 文字用 `selfCheck.commandTitle` 的中英文，寫進 `CodeWalkBundle{,_zh}.properties`。
   - `update()` 只要求專案存在。
   - controller 新增唯讀的 `currentWalkPath` getter。
@@ -92,8 +92,8 @@
   - **驗證**:
     - `tests/jetbrainsBundle.test.ts` 確認 bundle 文案與 `shared/i18n.ts` 一致(把 `selfCheck.*` 加入比對清單)。
     - 在 `runIde` 中確認:沒載入導讀時 Find Action 仍可觸發;取消選擇時不出錯、舊結果不變。
-- [ ] 4.2(AFK)實作結果工具視窗(design.md 決策 6):
-  - 第一次執行時，以 `ToolWindowManager.registerToolWindow` 註冊 `CodeWalk Self-Check`,放在底部，parent disposable 為 project 層 service。
+- [x] 4.2(AFK)實作結果工具視窗(design.md 決策 6):
+  - `CodeWalk Self-Check` 在 `plugin.xml` 靜態宣告、放在底部、預設不可用，第一次顯示結果時才設為可用(design.md 決策 6 的 apply 修訂)。
   - 內容為摘要列加上依錯誤、警告分組的 `Tree`。
   - 雙擊或按 Enter 時開啟受檢的 `.codewalk.json`。
   - 每次執行都整棵替換。
@@ -110,7 +110,7 @@
 
 ## 5. 文件
 
-- [ ] 5.1(AFK)更新 README.md 與 README.zh-TW.md 的 JetBrains 段落，加入閱讀進度與自檢動作。`docs/modules/jetbrains-plugin.md` 留到 archive 後由 `/sync-module-docs` 處理，本任務不動。**驗證**:兩份 README 的 JetBrains 段落內容對等。
+- [x] 5.1(AFK)更新 README.md 與 README.zh-TW.md 的 JetBrains 段落，加入閱讀進度與自檢動作。`docs/modules/jetbrains-plugin.md` 留到 archive 後由 `/sync-module-docs` 處理，本任務不動。**驗證**:兩份 README 的 JetBrains 段落內容對等。
 
 ## 6. 驗證通過
 

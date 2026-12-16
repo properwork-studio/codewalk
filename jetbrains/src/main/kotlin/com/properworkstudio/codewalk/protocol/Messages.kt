@@ -31,16 +31,27 @@ data class AttemptSummary(val at: Long, val score: Int, val total: Int, val pass
     }
 }
 
+/** 某份導讀留存的閱讀進度。對應 TS 的 `WalkProgressSummary`。 */
+data class WalkProgressSummary(val stepIndex: Int) {
+    fun toJson(): JsonObject = buildJsonObject { put("stepIndex", stepIndex) }
+}
+
 /**
  * 導讀列表中的單一項目。對應 TS 的 `WalkFileSummary`。
  *
- * JetBrains 版在 change ① 不持久化閱讀進度,所以沒有 `progress` 欄位,webview 就不會顯示接續入口。
+ * `lastAttempt`、`progress` 在沒有紀錄或 ref 不符時省略;有 `progress` 時 webview 顯示接續入口。
  */
-data class WalkFileSummary(val path: String, val title: String, val lastAttempt: AttemptSummary? = null) {
+data class WalkFileSummary(
+    val path: String,
+    val title: String,
+    val lastAttempt: AttemptSummary? = null,
+    val progress: WalkProgressSummary? = null,
+) {
     fun toJson(): JsonObject = buildJsonObject {
         put("path", path)
         put("title", title)
         lastAttempt?.let { put("lastAttempt", it.toJson()) }
+        progress?.let { put("progress", it.toJson()) }
     }
 }
 

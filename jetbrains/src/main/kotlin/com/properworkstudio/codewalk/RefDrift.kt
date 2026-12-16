@@ -16,8 +16,15 @@ fun isRefDrifted(headSha: String, ref: String): Boolean = headSha.trim() != ref.
  *
  * @return 不是 git 專案、沒有 git、或指令失敗時回傳 null——此時單純不做漂移偵測
  */
-fun getWorkspaceHead(workspaceRoot: String): String? = try {
-    val process = GeneralCommandLine("git", "rev-parse", "HEAD")
+fun getWorkspaceHead(workspaceRoot: String): String? = runGit(workspaceRoot, "rev-parse", "HEAD")?.trim()
+
+/**
+ * 在 [workspaceRoot] 執行一個 `git` 子指令並回傳 stdout。會阻塞,必須在背景執行緒呼叫。
+ *
+ * @return 沒有 git、指令失敗(非 0 結束)或逾時時回傳 null,呼叫端一律視為「否」
+ */
+internal fun runGit(workspaceRoot: String, vararg args: String): String? = try {
+    val process = GeneralCommandLine("git", *args)
         .withWorkDirectory(File(workspaceRoot))
         .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
         .createProcess()
@@ -29,7 +36,7 @@ fun getWorkspaceHead(workspaceRoot: String): String? = try {
     } else if (process.exitValue() != 0) {
         null
     } else {
-        stdout.trim()
+        stdout
     }
 } catch (_: Exception) {
     null

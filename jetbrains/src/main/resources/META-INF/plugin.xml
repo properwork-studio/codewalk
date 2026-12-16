@@ -60,6 +60,10 @@
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow id="CodeWalk" anchor="right" icon="/icons/codewalk.svg"
                     factoryClass="com.properworkstudio.codewalk.CodeWalkToolWindowFactory"/>
+        <!-- 自檢結果清單:預設不可用(沒有按鈕),第一次自檢時才由 SelfCheckService 設為可用 -->
+        <toolWindow id="CodeWalk Self-Check" anchor="bottom" icon="/icons/codewalk.svg"
+                    factoryClass="com.properworkstudio.codewalk.selfcheck.SelfCheckToolWindowFactory"/>
+        <notificationGroup id="CodeWalk" displayType="BALLOON" key="notification.group.CodeWalk"/>
     </extensions>
 
     <!-- 動作文字取自 CodeWalkBundle 的 action.<id>.text,隨 IDE 語言包切換 -->
@@ -68,5 +72,6 @@
         <action id="CodeWalk.NextStep" class="com.properworkstudio.codewalk.actions.NextStepAction"/>
         <action id="CodeWalk.PrevStep" class="com.properworkstudio.codewalk.actions.PrevStepAction"/>
         <action id="CodeWalk.RevealCurrentStep" class="com.properworkstudio.codewalk.actions.RevealCurrentStepAction"/>
+        <action id="CodeWalk.SelfCheckWalk" class="com.properworkstudio.codewalk.actions.SelfCheckWalkAction"/>
     </actions>
 </idea-plugin>

@@ -16,6 +16,7 @@ import type { AnchorStatus } from '../shared/protocol';
 import { resolvePassThreshold, scoreQuiz, validateCodewalk, type CodewalkFile } from '../shared/schema';
 import { buildAnchorReport } from '../src/anchorCheck';
 import { buildAskAgentPrompt } from '../src/askAgentPrompt';
+import { checkWalk, type GitQueries } from '../src/selfCheck';
 import { readSnippetPreviews } from '../src/snippetPreview';
 
 const ROOT = join(process.cwd(), 'tests', 'conformance');
@@ -620,6 +621,100 @@ function genLocale(): void {
   );
 }
 
+// ---------------------------------------------------------------- selfcheck
+
+/** fixture 描述的假 git 狀態;runner 各自把它包成 `GitQueries`(reading-progress design.md 決策 4)。 */
+interface FakeGit {
+  isRepo: boolean;
+  head: string | null;
+  commits: string[];
+}
+
+interface SelfCheckCase {
+  files: Record<string, string>;
+  /** 導讀原文;存成 `walk.txt`,才放得下語法錯誤的 JSON。 */
+  walk: string;
+  git: FakeGit;
+}
+
+/** ref 與 HEAD 一致的乾淨 repo:不是在測 ref 層的 case 都用它,讓 ref 層保持安靜。 */
+const CLEAN_GIT: FakeGit = { isRepo: true, head: 'a1b2c3d4', commits: ['a1b2c3d4'] };
+
+function selfCheckCase(files: Record<string, string>, steps: unknown[], git: FakeGit = CLEAN_GIT): SelfCheckCase {
+  return { files, walk: JSON.stringify(walkWith(steps), null, 2), git };
+}
+
+const ONE_LINE = { 'a.ts': 'const x = 1;\n' };
+
+const selfCheckCases: Record<string, SelfCheckCase> = {
+  passed: selfCheckCase(ONE_LINE, [step('a.ts', 1, 1, { anchor: 'const x = 1;' })]),
+  'json-syntax': { files: ONE_LINE, walk: '{ "title": "x", ', git: CLEAN_GIT },
+  'schema-invalid-multiple': {
+    files: ONE_LINE,
+    walk: JSON.stringify({ ref: 'a1b2c3d4', steps: [{ title: 't', file: 'a.ts', startLine: 0 }], quiz: [] }),
+    git: CLEAN_GIT,
+  },
+  'file-missing-with-anchor-counts-once': selfCheckCase({}, [step('gone.ts', 1, 1, { anchor: 'x' })]),
+  'file-missing-without-anchor': selfCheckCase({}, [step('gone.ts', 1, 1)]),
+  'line-out-of-range': selfCheckCase({ 'a.ts': 'a\nb' }, [step('a.ts', 1, 3, { anchor: 'a\nb' })]),
+  'trailing-newline-adds-a-line': selfCheckCase({ 'a.ts': 'a\nb\n' }, [step('a.ts', 3, 3)]),
+  'anchor-shifted': selfCheckCase({ 'a.ts': '// new\nconst x = 1;\n' }, [step('a.ts', 1, 1, { anchor: 'const x = 1;' })]),
+  'anchor-stale-not-found': selfCheckCase(ONE_LINE, [step('a.ts', 1, 1, { anchor: 'nothing like this' })]),
+  'anchor-stale-ambiguous': selfCheckCase({ 'a.ts': 'x\ndup\ny\ndup\n' }, [step('a.ts', 1, 1, { anchor: 'dup' })]),
+  'anchor-absent': selfCheckCase(ONE_LINE, [step('a.ts', 1, 1)]),
+  'diff-item-has-no-anchor-absent': selfCheckCase({ 'a.ts': Array.from({ length: 12 }, (_, i) => `l${i}`).join('\n') }, [
+    step('a.ts', 1, 1, { anchor: 'l0', items: [validDiff({ file: 'a.ts' })] }),
+  ]),
+  'crlf-file': selfCheckCase({ 'a.ts': 'const x = 1;\r\nconst y = 2;\r\n' }, [
+    step('a.ts', 1, 2, { anchor: 'const x = 1;\nconst y = 2;' }),
+    step('a.ts', 3, 3),
+  ]),
+  'ref-unknown': selfCheckCase(ONE_LINE, [step('a.ts', 1, 1, { anchor: 'const x = 1;' })], {
+    isRepo: true,
+    head: 'ffffffff',
+    commits: ['ffffffff'],
+  }),
+  'ref-not-head': selfCheckCase(ONE_LINE, [step('a.ts', 1, 1, { anchor: 'const x = 1;' })], {
+    isRepo: true,
+    head: 'ffffffff',
+    commits: ['ffffffff', 'a1b2c3d4'],
+  }),
+  'not-a-git-repo-skips-ref': selfCheckCase(ONE_LINE, [step('a.ts', 1, 1, { anchor: 'const x = 1;' })], {
+    isRepo: false,
+    head: null,
+    commits: [],
+  }),
+};
+
+function fakeGitQueries(git: FakeGit): GitQueries {
+  return {
+    isRepo: async () => git.isRepo,
+    commitExists: async (ref) => git.commits.includes(ref),
+    head: async () => git.head,
+  };
+}
+
+async function genSelfCheck(): Promise<void> {
+  for (const [name, c] of Object.entries(selfCheckCases)) {
+    const dir = join(ROOT, 'selfcheck', name);
+    const filesDir = join(dir, 'files');
+    mkdirSync(filesDir, { recursive: true });
+    for (const [file, content] of Object.entries(c.files)) {
+      writeText(join(filesDir, file), content);
+    }
+    writeText(join(filesDir, '.keep'), '');
+    writeText(join(dir, 'walk.txt'), c.walk);
+    writeJson(join(dir, 'git.json'), c.git);
+    const result = await checkWalk(join(dir, 'walk.txt'), filesDir, fakeGitQueries(c.git));
+    // message 不是合約(措辭隨 parser 與版本而異),walk 只是原樣回傳的輸入路徑
+    writeJson(join(dir, 'expected.json'), {
+      ok: result.ok,
+      summary: result.summary,
+      findings: result.findings.map(({ message: _message, ...rest }) => rest),
+    });
+  }
+}
+
 async function main(): Promise<void> {
   rmSync(ROOT, { recursive: true, force: true });
   genSchema();
@@ -629,6 +724,7 @@ async function main(): Promise<void> {
   genQuizScore();
   genLanguage();
   genLocale();
+  await genSelfCheck();
 }
 
 void main();

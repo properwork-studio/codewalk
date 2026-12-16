@@ -35,7 +35,7 @@ class CodeWalkToolWindowFactory : ToolWindowFactory, DumbAware {
 
     private fun createWebview(project: Project, parent: Disposable): JComponent {
         val controller = WalkPlayerController.getInstance(project)
-        val panel = WebviewPanel(parent, controller::buildHtml, controller::receive)
+        val panel = WebviewPanel(parent, controller::buildHtml, controller::receive, controller::receiveState)
         controller.attach(panel)
         Disposer.register(panel) { controller.detach(panel) }
         return panel.component

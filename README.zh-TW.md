@@ -24,7 +24,7 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 
 在 VS Code 的 Extensions 面板搜尋 `CodeWalk`。裝完左側活動列會多一個路徑圖示。
 
-**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。
+**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。閱讀進度一樣會記住；用 Find Action 執行 **自檢這份導讀**，問題會列在底部的 `CodeWalk Self-Check` 工具視窗。把選取內容送到編輯器的 chat、用 URI 開啟導讀、MCP server 目前只有 VS Code 版支援——在 JetBrains IDE 裡送出選取內容會改為複製到剪貼簿。
 
 **2. 準備一份導讀**
 
@@ -55,7 +55,7 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 - **語法highlight跟著你的主題走**——用 Shiki，配色直接取自你當下的 VS Code 主題。支援 23 種語言，清單見下方[「支援語言」](#支援語言)
 - **Quiz 自測**——走完導讀可以接著作 Quiz 檢視自己是否有真的理解。每個選項都寫了為什麼對、為什麼錯，沒過會建議你重讀一遍或重做一遍 Quiz
 - **失準偵測**——導讀寫的是某個時間點的程式碼，隨著專案持續進行，遲早可能會對不上。CodeWalk 會逐步核對：程式碼只是位移就自動跟上新行號，內容真的改了才標示失準，並附上重新產生本導讀的方式，一鍵複製
-- **記住讀到哪**——關掉 VS Code 再開，列表上還能接續上次的進度
+- **記住讀到哪**——關掉編輯器再開，列表上還能接續上次的進度
 - **為「邊讀邊問 agent」而設計**——在面板裡框選一段文字，就能連同這一步的脈絡一起送進編輯器的 chat 或剪貼簿；導讀可以用 URI 直接開啟；還有一個唯讀的本機 MCP server 讓 agent 查你讀到哪。詳見[「跟 agent 一起用」](#跟-agent-一起用)
 
 ## 跟 agent 一起用

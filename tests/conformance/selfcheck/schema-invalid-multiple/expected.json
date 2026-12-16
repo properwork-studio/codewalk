@@ -1,0 +1,34 @@
+{
+  "ok": false,
+  "summary": {
+    "errors": 5,
+    "warnings": 0
+  },
+  "findings": [
+    {
+      "severity": "error",
+      "code": "schema-invalid",
+      "path": "title"
+    },
+    {
+      "severity": "error",
+      "code": "schema-invalid",
+      "path": "steps[0].startLine"
+    },
+    {
+      "severity": "error",
+      "code": "schema-invalid",
+      "path": "steps[0].endLine"
+    },
+    {
+      "severity": "error",
+      "code": "schema-invalid",
+      "path": "steps[0].narration"
+    },
+    {
+      "severity": "error",
+      "code": "schema-invalid",
+      "path": "quiz"
+    }
+  ]
+}

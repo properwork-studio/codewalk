@@ -9,11 +9,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { validateCodewalk } from '../../shared/schema';
-import { checkAnchors, checkFileAndLineRanges, checkRef } from './checks';
+import { checkAnchors, checkFileAndLineRanges, checkRef, gitQueriesFor, type GitQueries } from './checks';
 import { SelfCheckError } from './errors';
 import { summarize, type Finding, type WalkCheckResult } from './findings';
 
 export type { Finding, FindingCode, Severity, WalkCheckResult } from './findings';
+export type { GitQueries } from './checks';
 export { SelfCheckError } from './errors';
 
 /**
@@ -75,8 +76,15 @@ export function findRepoRoot(walkPath: string): string {
  * {@link import('../../shared/schema').CodewalkFile} and would otherwise have
  * to re-guard against the same malformed shapes `validateCodewalk` already
  * rejected.
+ *
+ * @param git Only the conformance fixtures pass this (fake git state as
+ * data); every real entry point uses the default, real `git` subprocesses.
  */
-export async function checkWalk(walkPath: string, repoRoot: string): Promise<WalkCheckResult> {
+export async function checkWalk(
+  walkPath: string,
+  repoRoot: string,
+  git: GitQueries = gitQueriesFor(repoRoot),
+): Promise<WalkCheckResult> {
   const raw = readWalkFile(walkPath);
 
   let data: unknown;
@@ -108,7 +116,7 @@ export async function checkWalk(walkPath: string, repoRoot: string): Promise<Wal
   const findings: Finding[] = [
     ...checkFileAndLineRanges(validation.value, repoRoot),
     ...checkAnchors(validation.value, repoRoot),
-    ...(await checkRef(validation.value, repoRoot)),
+    ...(await checkRef(validation.value, git)),
   ];
   return { walk: walkPath, ok: summarize(findings).errors === 0, summary: summarize(findings), findings };
 }

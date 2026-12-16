@@ -1,0 +1,14 @@
+{
+  "ok": false,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  },
+  "findings": [
+    {
+      "severity": "error",
+      "code": "json-syntax",
+      "path": ""
+    }
+  ]
+}

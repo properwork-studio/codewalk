@@ -177,31 +177,48 @@ export function checkAnchors(walk: CodewalkFile, repoRoot: string): Finding[] {
   return findings;
 }
 
-async function commitExists(repoRoot: string, ref: string): Promise<boolean> {
-  try {
-    await execFileAsync('git', ['cat-file', '-e', `${ref}^{commit}`], { cwd: repoRoot });
-    return true;
-  } catch {
-    return false;
-  }
+/**
+ * The three git facts the ref layer needs, bound to one repo root. Injectable
+ * so the shared conformance fixtures can describe git state as data instead of
+ * reading the codewalk repo's own (ever-moving) HEAD — `reading-progress`
+ * design.md decision 4. Production callers never pass one; {@link gitQueriesFor}
+ * is the default.
+ */
+export interface GitQueries {
+  isRepo: () => Promise<boolean>;
+  commitExists: (ref: string) => Promise<boolean>;
+  /** `null` when HEAD cannot be read (e.g. a repo with no commits yet). */
+  head: () => Promise<string | null>;
 }
 
-async function getHead(repoRoot: string): Promise<string | null> {
-  try {
-    const { stdout } = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot });
-    return stdout.trim();
-  } catch {
-    return null;
-  }
-}
-
-async function isGitRepo(repoRoot: string): Promise<boolean> {
-  try {
-    await execFileAsync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: repoRoot });
-    return true;
-  } catch {
-    return false;
-  }
+/** The real git queries: one `git` subprocess per question, any failure read as "no". */
+export function gitQueriesFor(repoRoot: string): GitQueries {
+  return {
+    isRepo: async () => {
+      try {
+        await execFileAsync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: repoRoot });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    commitExists: async (ref) => {
+      try {
+        await execFileAsync('git', ['cat-file', '-e', `${ref}^{commit}`], { cwd: repoRoot });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    head: async () => {
+      try {
+        const { stdout } = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot });
+        return stdout.trim();
+      } catch {
+        return null;
+      }
+    },
+  };
 }
 
 /**
@@ -211,11 +228,11 @@ async function isGitRepo(repoRoot: string): Promise<boolean> {
  * carries opposite meaning in these two moments. Both findings are warnings:
  * the walk still plays either way.
  */
-export async function checkRef(walk: CodewalkFile, repoRoot: string): Promise<Finding[]> {
-  if (!(await isGitRepo(repoRoot))) return [];
+export async function checkRef(walk: CodewalkFile, git: GitQueries): Promise<Finding[]> {
+  if (!(await git.isRepo())) return [];
 
   const findings: Finding[] = [];
-  const [exists, head] = await Promise.all([commitExists(repoRoot, walk.ref), getHead(repoRoot)]);
+  const [exists, head] = await Promise.all([git.commitExists(walk.ref), git.head()]);
 
   if (!exists) {
     findings.push({

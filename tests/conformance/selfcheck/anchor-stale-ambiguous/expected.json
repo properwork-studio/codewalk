@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  },
+  "findings": [
+    {
+      "severity": "error",
+      "code": "anchor-stale",
+      "path": "steps[0]",
+      "file": "a.ts",
+      "startLine": 1,
+      "endLine": 1,
+      "detail": {
+        "reason": "ambiguous"
+      }
+    }
+  ]
+}

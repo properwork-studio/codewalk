@@ -2,6 +2,7 @@
 package com.properworkstudio.codewalk
 
 import com.properworkstudio.codewalk.protocol.AttemptSummary
+import com.properworkstudio.codewalk.protocol.WalkProgressSummary
 import com.properworkstudio.codewalk.schema.QuizScore
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -35,8 +36,34 @@ class WalkLoaderTest {
     fun `attaches the attempt only to walks that validate`(@TempDir root: Path) {
         val dir = Files.createDirectories(root.resolve(".codewalk"))
         Files.writeString(dir.resolve("a.codewalk.json"), VALID_WALK)
-        val files = listWalkFiles(root.toString()) { _, ref -> AttemptSummary(1, 1, 1, ref == "abc") }
+        val files = listWalkFiles(root.toString(), getAttempt = { _, ref -> AttemptSummary(1, 1, 1, ref == "abc") })
         assertEquals(true, files.single().lastAttempt?.passed)
+    }
+
+    @Test
+    fun `attaches progress only when the store has one for the walk's ref`(@TempDir root: Path) {
+        val dir = Files.createDirectories(root.resolve(".codewalk"))
+        Files.writeString(dir.resolve("a.codewalk.json"), VALID_WALK)
+        Files.writeString(dir.resolve("b.codewalk.json"), """{"title":"broken"}""")
+        val store = ProgressStore()
+        store.record(root.toString(), dir.resolve("a.codewalk.json").toString(), "abc", 3)
+        store.record(root.toString(), dir.resolve("b.codewalk.json").toString(), "abc", 1)
+        val files = listWalkFiles(root.toString(), getProgress = { path, ref -> store.get(root.toString(), path, ref) })
+        assertEquals(WalkProgressSummary(3), files[0].progress)
+        assertNull(files[1].progress)
+
+        store.record(root.toString(), dir.resolve("a.codewalk.json").toString(), "old-ref", 3)
+        val stale = listWalkFiles(root.toString(), getProgress = { path, ref -> store.get(root.toString(), path, ref) })
+        assertNull(stale[0].progress)
+        assertFalse(stale[0].toJson().containsKey("progress"))
+    }
+
+    @Test
+    fun `resume step falls back to the first step and clamps to the last one`() {
+        assertEquals(0, resumeStepIndex(null, 5))
+        assertEquals(3, resumeStepIndex(WalkProgressSummary(3), 5))
+        assertEquals(4, resumeStepIndex(WalkProgressSummary(12), 5))
+        assertEquals(0, resumeStepIndex(WalkProgressSummary(-1), 5))
     }
 
     @Test
@@ -153,5 +180,62 @@ class AttemptStoreTest {
         val saved = AttemptStore().apply { record(root, walk, "abc", 100, QuizScore(3, 5, true)) }.state
         val restored = AttemptStore().apply { loadState(saved) }
         assertEquals(AttemptSummary(100, 3, 5, true), restored.get(root, walk, "abc"))
+    }
+}
+
+class ProgressStoreTest {
+    private val root = "/repo"
+    private val walkA = "/repo/.codewalk/a.codewalk.json"
+    private val walkB = "/repo/.codewalk/b.codewalk.json"
+
+    @Test
+    fun `records and returns the step for the same ref`() {
+        val store = ProgressStore()
+        store.record(root, walkA, "abc", 3)
+        assertEquals(WalkProgressSummary(3), store.get(root, walkA, "abc"))
+        store.record(root, walkA, "abc", 5)
+        assertEquals(WalkProgressSummary(5), store.get(root, walkA, "abc"))
+    }
+
+    @Test
+    fun `treats progress for another ref as missing`() {
+        val store = ProgressStore()
+        store.record(root, walkA, "abc", 3)
+        assertNull(store.get(root, walkA, "def"))
+    }
+
+    @Test
+    fun `keeps progress of different walks apart`() {
+        val store = ProgressStore()
+        store.record(root, walkA, "abc", 12)
+        store.record(root, walkB, "abc", 3)
+        assertEquals(WalkProgressSummary(12), store.get(root, walkA, "abc"))
+        assertEquals(WalkProgressSummary(3), store.get(root, walkB, "abc"))
+    }
+
+    @Test
+    fun `clears progress and keys by workspace-relative path`() {
+        val store = ProgressStore()
+        store.record(root, walkA, "abc", 3)
+        assertEquals(setOf(".codewalk/a.codewalk.json"), store.state.progress.keys)
+        store.clear(root, walkA)
+        assertNull(store.get(root, walkA, "abc"))
+        store.clear(root, walkA)
+    }
+
+    @Test
+    fun `persisted state is a snapshot that later writes do not mutate`() {
+        val store = ProgressStore()
+        store.record(root, walkA, "abc", 3)
+        val snapshot = store.state
+        store.clear(root, walkA)
+        assertEquals(setOf(".codewalk/a.codewalk.json"), snapshot.progress.keys)
+    }
+
+    @Test
+    fun `restores persisted state`() {
+        val saved = ProgressStore().apply { record(root, walkA, "abc", 3) }.state
+        val restored = ProgressStore().apply { loadState(saved) }
+        assertEquals(WalkProgressSummary(3), restored.get(root, walkA, "abc"))
     }
 }

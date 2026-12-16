@@ -850,8 +850,8 @@
     {
       "title": "第 33 步:交件前的關卡——一個核心、三個入口的自檢",
       "file": "src/selfCheck/index.ts",
-      "startLine": 79,
-      "endLine": 114,
+      "startLine": 83,
+      "endLine": 122,
       "narration": "前面兩步讓 agent 能**打開**面板、**查詢**讀者讀到哪;這一步開始看另一個方向:agent 產完導讀、交給讀者之前,怎麼**自己先驗一次**。\n\n第 13 步的錨點驗證保護的是讀者——播放時才發現「這一步可能不可信」,但那時作者已經交件。自檢把同一套判定往前搬到交件前,讓產生導讀的 agent 自己就能看到問題、自己修。\n\n`checkWalk()` 是**唯一的判定核心**:CLI、編輯器指令、MCP 工具三個入口都呼叫它,自己不做任何判斷,只決定怎麼呈現結果。這跟第 32 步的姿態一樣——新入口不另開平行的計算邏輯。\n\n讀程式碼時注意兩件事:\n\n**一、「工具沒跑成」與「導讀有問題」嚴格分開。** 只有讀不到導讀檔才 `throw SelfCheckError`;JSON 語法錯、schema 不合法,都是以 `Finding` 回傳。混在一起的後果很具體:CLI 被指到錯的路徑時,agent 會以為導讀壞了,跑去「修」一份根本沒被檢查過的檔案。\n\n**二、schema 沒過就提早回傳。** 位置、錨點、ref 三層都假設拿到的是型別正確的 `CodewalkFile`;讓它們在畸形資料上跑,等於要把 `validateCodewalk` 已經擋過的情況再防一次。",
       "terms": [
         {
@@ -873,7 +873,7 @@
           "text": "agent 應該依 `code` 分支,而不是解析 `message`——`message` 的措辭隨時可能改,`code` 新增或改名則視同破壞性變更,要走 OpenSpec change。"
         }
       ],
-      "anchor": "export async function checkWalk(walkPath: string, repoRoot: string): Promise<WalkCheckResult> {\n  const raw = readWalkFile(walkPath);\n\n  let data: unknown;\n  try {\n    data = JSON.parse(raw);\n  } catch (err) {\n    const findings: Finding[] = [\n      {\n        severity: 'error',\n        code: 'json-syntax',\n        path: '',\n        message: err instanceof Error ? err.message : 'Invalid JSON',\n      },\n    ];\n    return { walk: walkPath, ok: false, summary: summarize(findings), findings };\n  }\n\n  const validation = validateCodewalk(data);\n  if (!validation.valid) {\n    const findings: Finding[] = validation.errors.map((message) => ({\n      severity: 'error',\n      code: 'schema-invalid',\n      path: extractSchemaErrorPath(message),\n      message,\n    }));\n    return { walk: walkPath, ok: false, summary: summarize(findings), findings };\n  }\n\n  const findings: Finding[] = [\n    ...checkFileAndLineRanges(validation.value, repoRoot),\n    ...checkAnchors(validation.value, repoRoot),\n    ...(await checkRef(validation.value, repoRoot)),\n  ];\n  return { walk: walkPath, ok: summarize(findings).errors === 0, summary: summarize(findings), findings };\n}"
+      "anchor": "export async function checkWalk(\n  walkPath: string,\n  repoRoot: string,\n  git: GitQueries = gitQueriesFor(repoRoot),\n): Promise<WalkCheckResult> {\n  const raw = readWalkFile(walkPath);\n\n  let data: unknown;\n  try {\n    data = JSON.parse(raw);\n  } catch (err) {\n    const findings: Finding[] = [\n      {\n        severity: 'error',\n        code: 'json-syntax',\n        path: '',\n        message: err instanceof Error ? err.message : 'Invalid JSON',\n      },\n    ];\n    return { walk: walkPath, ok: false, summary: summarize(findings), findings };\n  }\n\n  const validation = validateCodewalk(data);\n  if (!validation.valid) {\n    const findings: Finding[] = validation.errors.map((message) => ({\n      severity: 'error',\n      code: 'schema-invalid',\n      path: extractSchemaErrorPath(message),\n      message,\n    }));\n    return { walk: walkPath, ok: false, summary: summarize(findings), findings };\n  }\n\n  const findings: Finding[] = [\n    ...checkFileAndLineRanges(validation.value, repoRoot),\n    ...checkAnchors(validation.value, repoRoot),\n    ...(await checkRef(validation.value, git)),\n  ];\n  return { walk: walkPath, ok: summarize(findings).errors === 0, summary: summarize(findings), findings };\n}"
     },
     {
       "title": "第 34 步:自檢與播放器絕不能意見分歧——重用同一套判定",
@@ -887,9 +887,9 @@
           "kind": "snippet",
           "label": "checkRef:同一個事實,在兩個時間點意義相反",
           "file": "src/selfCheck/checks.ts",
-          "startLine": 207,
-          "endLine": 239,
-          "anchor": "/**\n * Ref layer: unlike playback (where `ref` != HEAD is expected drift over\n * time), a mismatch at generation time is almost always the generator\n * getting the ref wrong — see design.md decision 7 for why the same fact\n * carries opposite meaning in these two moments. Both findings are warnings:\n * the walk still plays either way.\n */\nexport async function checkRef(walk: CodewalkFile, repoRoot: string): Promise<Finding[]> {\n  if (!(await isGitRepo(repoRoot))) return [];\n\n  const findings: Finding[] = [];\n  const [exists, head] = await Promise.all([commitExists(repoRoot, walk.ref), getHead(repoRoot)]);\n\n  if (!exists) {\n    findings.push({\n      severity: 'warning',\n      code: 'ref-unknown',\n      path: 'ref',\n      message: `ref \"${walk.ref}\" does not resolve to a commit in this repo`,\n    });\n    return findings;\n  }\n  if (head !== null && head !== walk.ref) {\n    findings.push({\n      severity: 'warning',\n      code: 'ref-not-head',\n      path: 'ref',\n      message:\n        'ref does not match the current HEAD — expected at generation time unless this walk was made ahead of a commit',\n    });\n  }\n  return findings;\n}"
+          "startLine": 224,
+          "endLine": 256,
+          "anchor": "/**\n * Ref layer: unlike playback (where `ref` != HEAD is expected drift over\n * time), a mismatch at generation time is almost always the generator\n * getting the ref wrong — see design.md decision 7 for why the same fact\n * carries opposite meaning in these two moments. Both findings are warnings:\n * the walk still plays either way.\n */\nexport async function checkRef(walk: CodewalkFile, git: GitQueries): Promise<Finding[]> {\n  if (!(await git.isRepo())) return [];\n\n  const findings: Finding[] = [];\n  const [exists, head] = await Promise.all([git.commitExists(walk.ref), git.head()]);\n\n  if (!exists) {\n    findings.push({\n      severity: 'warning',\n      code: 'ref-unknown',\n      path: 'ref',\n      message: `ref \"${walk.ref}\" does not resolve to a commit in this repo`,\n    });\n    return findings;\n  }\n  if (head !== null && head !== walk.ref) {\n    findings.push({\n      severity: 'warning',\n      code: 'ref-not-head',\n      path: 'ref',\n      message:\n        'ref does not match the current HEAD — expected at generation time unless this walk was made ahead of a commit',\n    });\n  }\n  return findings;\n}"
         },
         {
           "kind": "pitfall",

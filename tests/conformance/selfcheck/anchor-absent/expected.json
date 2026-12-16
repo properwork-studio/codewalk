@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "summary": {
+    "errors": 0,
+    "warnings": 1
+  },
+  "findings": [
+    {
+      "severity": "warning",
+      "code": "anchor-absent",
+      "path": "steps[0]",
+      "file": "a.ts"
+    }
+  ]
+}

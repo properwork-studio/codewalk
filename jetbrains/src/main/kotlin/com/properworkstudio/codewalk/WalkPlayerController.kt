@@ -71,7 +71,9 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
     @Volatile private var ready = false
 
     private var currentWalk: CodewalkFile? = null
-    private var currentWalkPath: String? = null
+    /** 正在播放的導讀檔絕對路徑;自檢動作據此決定預設的檢查對象。可在任何執行緒讀取。 */
+    @Volatile var currentWalkPath: String? = null
+        private set
     private var stepIndex = 0
     private var refDrifted = false
     private var anchorReport: AnchorReport? = null
@@ -124,9 +126,28 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
         inbox.trySend(message)
     }
 
-    /** 組出面板 HTML;每次頁面載入時由 [WebviewPanel] 呼叫,主題與語言取當下的值。 */
-    fun buildHtml(postMessageJs: String): String =
-        buildWebviewHtml(newNonce(), text.locale.htmlLang, postMessageJs, currentThemeVars(), !JBColor.isBright())
+    /**
+     * shim 最後一次 `setState` 的原始 JSON 字串,頁面重新載入時注入回去,還原 quiz 作答、捲動、
+     * 術語展開(design.md 決策 2)。只放記憶體:spec 只要求同一個 IDE 工作階段內還原;
+     * 與當前導讀不符的 state 由 `ui/state.ts` 捨棄,host 不解讀。
+     */
+    @Volatile private var webviewState: String? = null
+
+    /** 組出面板 HTML;每次頁面載入時由 [WebviewPanel] 呼叫,主題、語言與 state 取當下的值。 */
+    fun buildHtml(postMessageJs: String, stateQueryJs: String): String = buildWebviewHtml(
+        newNonce(),
+        text.locale.htmlLang,
+        postMessageJs,
+        stateQueryJs,
+        currentThemeVars(),
+        !JBColor.isBright(),
+        webviewState,
+    )
+
+    /** shim 送來的 state;不進 [inbox]——只是保管,不是 webview 的意圖。可在任何執行緒呼叫。 */
+    fun receiveState(state: String) {
+        webviewState = state
+    }
 
     private fun onThemeChanged() {
         // 只替換變數與重送 themeChanged,不重新載入頁面,讀者停在原本的 step
@@ -145,7 +166,6 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
                 sendRestoreIfActive()
             }
             is WebviewToHostMessage.SelectWalkFile -> loadWalk(message.path, resume = false)
-            // ① 不持久化閱讀進度,webview 不會出現接續入口;收到時視同從頭載入但不跳轉
             is WebviewToHostMessage.ResumeWalk -> loadWalk(message.path, resume = true)
             WebviewToHostMessage.RevealCurrentStep -> jumpToCurrentStep()
             WebviewToHostMessage.NextStep -> moveStep(1)
@@ -164,6 +184,8 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
             is WebviewToHostMessage.AskAgent -> handleAskAgent(message.destination, message.selection)
             WebviewToHostMessage.BackToList -> {
                 clearActiveWalk()
+                // 保險:列表畫面送出的 state 本來就會覆寫,這裡先清掉上一份導讀的細節狀態
+                webviewState = null
                 sendFileList()
             }
         }
@@ -212,6 +234,12 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
             // 作答紀錄是輔助功能,留存失敗不打斷讀者已完成的作答流程
             LOG.warn("CodeWalk failed to record a quiz attempt", e)
         }
+        try {
+            project.service<ProgressStore>().clear(root, walkPath)
+        } catch (e: Exception) {
+            // 清除進度失敗不影響作答紀錄的留存,也不打斷讀者流程
+            LOG.warn("CodeWalk failed to clear reading progress", e)
+        }
     }
 
     private suspend fun handleJumpToSnippet(stepIndex: Int, itemIndex: Int) {
@@ -238,8 +266,14 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
             post(HostToWebviewMessage.LoadError(text.t("host.noWorkspace")))
             return
         }
-        val store = project.service<AttemptStore>()
-        post(HostToWebviewMessage.WalkFileList(listWalkFiles(root) { path, ref -> store.get(root, path, ref) }))
+        val attempts = project.service<AttemptStore>()
+        val progress = project.service<ProgressStore>()
+        val files = listWalkFiles(
+            root,
+            getAttempt = { path, ref -> attempts.get(root, path, ref) },
+            getProgress = { path, ref -> progress.get(root, path, ref) },
+        )
+        post(HostToWebviewMessage.WalkFileList(files))
     }
 
     /** 頁面重新載入(而非常態的隱藏/顯示)時,host 仍持有的導讀以 `walkRestored` 回灌,不動編輯器。 */
@@ -276,7 +310,9 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
             refDrifted = false
             anchorReport = emptyAnchorReport(walk)
         }
-        stepIndex = 0
+        // 接續上次:起始步驟取自留存進度,且不跳轉編輯器(reading-progress「恢復閱讀位置不改動編輯器」)
+        val progress = if (resume && root != null) project.service<ProgressStore>().get(root, path, walk.ref) else null
+        stepIndex = resumeStepIndex(progress, walk.steps.size)
 
         post(HostToWebviewMessage.WalkLoaded(walk.json, stepIndex, refDrifted, anchorReport!!, readCurrentSnippetPreviews()))
         if (!resume) jumpToCurrentStep()
@@ -290,8 +326,21 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
     private suspend fun setStep(index: Int) {
         val walk = currentWalk ?: return
         stepIndex = index.coerceIn(0, walk.steps.size - 1)
+        saveProgress()
         post(HostToWebviewMessage.StepChanged(stepIndex, readCurrentSnippetPreviews()))
         jumpToCurrentStep()
+    }
+
+    private fun saveProgress() {
+        val root = root ?: return
+        val walk = currentWalk ?: return
+        val walkPath = currentWalkPath ?: return
+        try {
+            project.service<ProgressStore>().record(root, walkPath, walk.ref, stepIndex)
+        } catch (e: Exception) {
+            // 進度是輔助功能,留存失敗不打斷讀者當下的閱讀流程(reading-progress「閱讀進度跨工作階段留存」)
+            LOG.warn("CodeWalk failed to record reading progress", e)
+        }
     }
 
     private fun readCurrentSnippetPreviews(): List<SnippetPreviewResult> {

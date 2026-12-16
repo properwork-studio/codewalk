@@ -24,7 +24,7 @@ Useful for onboarding, picking up an unfamiliar module, sanity-checking a pile o
 
 Search for `CodeWalk` in the VS Code Extensions panel. After installing, a path icon appears in the Activity Bar.
 
-**Using a JetBrains IDE?** IntelliJ IDEA, PyCharm and other JetBrains IDEs 2024.2 or later are supported too. For now it ships as a zip while the Marketplace review is pending: open Settings → Plugins → ⚙️ → **Install Plugin from Disk…**, pick `codewalk-<version>.zip`, and restart the IDE — a `CodeWalk` tool window appears on the right. Once it is on the Marketplace, existing installs pick up updates automatically.
+**Using a JetBrains IDE?** IntelliJ IDEA, PyCharm and other JetBrains IDEs 2024.2 or later are supported too. For now it ships as a zip while the Marketplace review is pending: open Settings → Plugins → ⚙️ → **Install Plugin from Disk…**, pick `codewalk-<version>.zip`, and restart the IDE — a `CodeWalk` tool window appears on the right. Once it is on the Marketplace, existing installs pick up updates automatically. Reading progress is remembered there too, and the **Self-check this walk** action (Find Action) lists a walk's problems in a `CodeWalk Self-Check` tool window at the bottom. Sending a selection to an editor chat, opening walks by URI, and the MCP server are VS Code-only for now — in JetBrains IDEs, sending a selection copies it to the clipboard.
 
 **2. Prepare a walk**
 
@@ -55,7 +55,7 @@ Keyboard shortcuts only work while the CodeWalk panel has focus — click anywhe
 - **Syntax highlighting matches your theme** — powered by Shiki, colors come straight from your current VS Code theme. Supports 23 languages — see [Supported Languages](#supported-languages) below
 - **Quiz mode** — take a quiz after finishing the walk to check whether you actually understood it. Every option explains why it's right or wrong, and a failing score suggests rereading the walk or retaking the quiz
 - **Staleness detection** — a walk describes the code as it was at some point in time, and as the project keeps moving, it will eventually drift out of sync. CodeWalk checks each step: if the code merely shifted, it follows along automatically; if the content actually changed, it flags the step as stale and includes a one-click-copy way to regenerate the walk
-- **Resume where you left off** — close and reopen VS Code, and the walk list still shows your last position
+- **Resume where you left off** — close and reopen your editor, and the walk list still shows your last position
 - **Built for reading alongside an agent** — select text in the panel to send it, with the step's context attached, to your editor's chat or your clipboard; walks can be opened by URI; and a read-only local MCP server lets an agent ask where you are. See [Working with agents](#working-with-agents)
 
 ## Working with agents

@@ -3,7 +3,7 @@
  * 函式並與 expected 比對。JetBrains 版的 `ConformanceTest.kt` 跑同一組 case,
  * 兩邊都綠才代表兩份 host 實作行為一致(add-jetbrains-player-core design.md 決策 9)。
  *
- * 改到 schema/錨驗證/snippet 預覽/ask-agent prompt/語言判定的行為時,必須新增
+ * 改到 schema/錨驗證/snippet 預覽/ask-agent prompt/語言判定/自檢判定的行為時,必須新增
  * 或更新 fixture(`scripts/gen-conformance-fixtures.ts`),不能只改這裡的斷言。
  */
 
@@ -15,6 +15,7 @@ import { detectLanguage } from '../shared/language';
 import { resolvePassThreshold, scoreQuiz, validateCodewalk, type CodewalkFile } from '../shared/schema';
 import { buildAnchorReport } from '../src/anchorCheck';
 import { buildAskAgentPrompt } from '../src/askAgentPrompt';
+import { checkWalk, type GitQueries } from '../src/selfCheck';
 import { readSnippetPreviews } from '../src/snippetPreview';
 
 const ROOT = join(__dirname, 'conformance');
@@ -101,9 +102,29 @@ describe('conformance: locale', () => {
   });
 });
 
+describe('conformance: selfcheck', () => {
+  it.each(caseDirs('selfcheck'))('%s', async (name) => {
+    const dir = join(ROOT, 'selfcheck', name);
+    const git: { isRepo: boolean; head: string | null; commits: string[] } = readJson(join(dir, 'git.json'));
+    const fakeGit: GitQueries = {
+      isRepo: async () => git.isRepo,
+      commitExists: async (ref) => git.commits.includes(ref),
+      head: async () => git.head,
+    };
+    const result = await checkWalk(join(dir, 'walk.txt'), join(dir, 'files'), fakeGit);
+    // message 不是合約,walk 是原樣回傳的輸入路徑,兩者都不比對
+    const actual = {
+      ok: result.ok,
+      summary: result.summary,
+      findings: result.findings.map(({ message: _message, ...rest }) => rest),
+    };
+    expect(actual).toEqual(readJson(join(dir, 'expected.json')));
+  });
+});
+
 describe('conformance: fixture layout', () => {
   it('every workspace-based case has a files/ directory', () => {
-    for (const category of ['anchor', 'snippet-preview']) {
+    for (const category of ['anchor', 'snippet-preview', 'selfcheck']) {
       for (const name of caseDirs(category)) {
         expect(existsSync(join(ROOT, category, name, 'files')), `${category}/${name}`).toBe(true);
       }

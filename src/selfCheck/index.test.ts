@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CodewalkFile } from '../../shared/schema';
-import { checkWalk, findRepoRoot, SelfCheckError } from './index';
+import { checkWalk, findRepoRoot, SelfCheckError, type GitQueries } from './index';
 
 const exec = promisify(execCb);
 const dirsToClean: string[] = [];
@@ -332,6 +332,45 @@ describe('checkWalk — ref layer', () => {
     const result = await checkWalk(path, dir);
 
     expect(result.findings.filter((f) => f.path === 'ref')).toEqual([]);
+  });
+});
+
+describe('checkWalk — ref layer with injected git queries', () => {
+  function fakeGit(state: { isRepo: boolean; head: string | null; commits: string[] }): GitQueries {
+    return {
+      isRepo: async () => state.isRepo,
+      commitExists: async (ref) => state.commits.includes(ref),
+      head: async () => state.head,
+    };
+  }
+
+  async function refCodes(ref: string, git: GitQueries): Promise<string[]> {
+    const dir = await mkdtemp(join(tmpdir(), 'codewalk-selfcheck-'));
+    dirsToClean.push(dir);
+    await writeFile(join(dir, 'a.ts'), 'const x = 1;\n');
+    const path = await writeWalk(dir, minimalWalk({}, ref));
+    const result = await checkWalk(path, dir, git);
+    return result.findings.filter((f) => f.path === 'ref').map((f) => f.code);
+  }
+
+  it('reports nothing when ref exists and equals HEAD', async () => {
+    expect(await refCodes('abc', fakeGit({ isRepo: true, head: 'abc', commits: ['abc'] }))).toEqual([]);
+  });
+
+  it('reports ref-unknown when ref is not a commit', async () => {
+    expect(await refCodes('zzz', fakeGit({ isRepo: true, head: 'abc', commits: ['abc'] }))).toEqual([
+      'ref-unknown',
+    ]);
+  });
+
+  it('reports ref-not-head when ref is a commit other than HEAD', async () => {
+    expect(await refCodes('def', fakeGit({ isRepo: true, head: 'abc', commits: ['abc', 'def'] }))).toEqual([
+      'ref-not-head',
+    ]);
+  });
+
+  it('skips the ref layer when not in a git repo', async () => {
+    expect(await refCodes('zzz', fakeGit({ isRepo: false, head: null, commits: [] }))).toEqual([]);
   });
 });
 
