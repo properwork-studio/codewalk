@@ -2,6 +2,16 @@
 
 本檔案格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [語意化版本](https://semver.org/lang/zh-TW/)。
 
+## [0.3.0] - 2026-12-16
+
+### 新增
+
+- **導讀交件前自檢**：在導讀交給讀者之前先驗一次，涵蓋四層檢查——結構（schema 合法性）、位置（被引用的檔案是否存在、行號是否超出檔案範圍）、錨定（anchor 是否仍對得上，以及缺 anchor 的步驟）、ref（是否為存在的 commit、是否與目前 HEAD 相同）。只回報問題、不改檔。三個入口共用同一個核心：
+  - 編輯器指令「CodeWalk: 自檢導讀」，結果列在 Problems 面板
+  - MCP 唯讀工具 `codewalk_check_walk`，讓產生導讀的 agent 產完直接自檢、依診斷修正
+  - 獨立 CLI `@properworkstudio/codewalk-check`（`--json` 輸出結構化診斷；退出碼 1 表示導讀有錯、2 表示工具沒跑成），將另行發佈至 npm
+- `docs/authoring-walks` 中英文版在產生流程末端加入「產完跑自檢」的步驟
+
 ## [0.2.0] - 2026-08-17
 
 ### 新增
