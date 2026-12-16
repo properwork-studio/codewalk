@@ -119,7 +119,7 @@
   - `pnpm relocate-anchors` 無失準(本 change 有改 `src/selfCheck/`,若有被導讀引用就要對齊)。
   - 手動 checklist:在 `runIde` 中跑完任務 1.2、2.2、4.1、4.2 的步驟;在 `runPyCharm` 中抽驗接續入口與自檢動作各一次。
   - VS Code 版回歸:在 Extension Development Host 執行一次「自檢這份導讀」,並跑一次 CLI `--json`,確認結果與改動前相同。
-- [ ] 6.2(HITL)push 後確認 CI 的 `node` 與 `jetbrains` 兩個 job 都綠。
+- [x] 6.2(HITL)push 後確認 CI 的 `node` 與 `jetbrains` 兩個 job 都綠。
 
 ## Workflow follow-up
 
