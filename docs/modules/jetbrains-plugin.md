@@ -1,6 +1,6 @@
 # jetbrains-plugin
 
-**狀態**:開發中|**負責介面**:JetBrains IDE 的 `CodeWalk` 工具視窗(`jetbrains/`,plugin ID `com.properworkstudio.codewalk`)、IDE 動作 `CodeWalk.OpenWalk`/`NextStep`/`PrevStep`/`RevealCurrentStep`
+**狀態**:開發中|**負責介面**:JetBrains IDE 的 `CodeWalk` 工具視窗(`jetbrains/`,plugin ID `com.properworkstudio.codewalk`)、IDE 動作 `CodeWalk.OpenWalk`/`NextStep`/`PrevStep`/`RevealCurrentStep`/`SelfCheckWalk`、`CodeWalk Self-Check` 結果工具視窗
 
 ## 用途
 
@@ -11,7 +11,10 @@
 - 可安裝於 2024.2 以上、建構於 IntelliJ Platform 的 IDE(IDEA、PyCharm 等),過舊版本由 IDE 拒絕安裝 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - `CodeWalk` 工具視窗:列出專案 `.codewalk/` 的導讀,沒有導讀目錄時顯示與 VS Code 版相同的空狀態 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - 多個專案視窗各自獨立播放,互不影響 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
-- 「開啟、下一步、上一步、回到本步」註冊為 IDE 動作,可由 Find Action 觸發、在 Keymap 綁快捷鍵;沒有載入導讀時停用 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
+- 「開啟、下一步、上一步、回到本步、自檢導讀」註冊為 IDE 動作,可由 Find Action 觸發、在 Keymap 綁快捷鍵;步驟動作在沒有載入導讀時停用,自檢只要專案開著就能用 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
+- 閱讀進度:每份導讀各自留存最後讀到的步驟,關掉 IDE 再開仍在,導讀列表顯示接續入口;與 VS Code 版的進度各自獨立,不寫進導讀檔 → [spec](../../openspec/specs/reading-progress/spec.md)
+- 面板內嵌頁面重新載入(JCEF 重新整理或渲染程序重啟)後,還原到原本的步驟、展開的術語與捲動位置,不動編輯器 → [spec](../../openspec/specs/reading-progress/spec.md)
+- 自檢導讀:檢查對象的判定與 VS Code 版相同(編輯中 → 播放中 → 讓讀者選),判定結果與 CLI 一致;結果放在專屬的 `CodeWalk Self-Check` 工具視窗,依錯誤/警告分組,選取項目開啟導讀檔,工具本身跑不起來時改發通知 → [spec](../../openspec/specs/walk-selfcheck/spec.md)、[spec](../../openspec/specs/jetbrains-integration/spec.md)
 - 面板外觀跟隨 IDE 主題,切換主題不重載面板、停在原 step;第三方主題缺色時以符合深淺的預設值補上 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - snippet/diff 配色對應編輯器 color scheme(關鍵字、字串、註解、數字、型別、函式等),無對應類別用預設文字色,讀不到時依 IDE 深淺套用內建配色 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - 內嵌瀏覽器(JCEF)不可用時顯示原因與處理建議,不顯示空白面板 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
@@ -26,21 +29,26 @@
 
 - `.codewalk.json`(由 [walk-player](./walk-player.md) 擁有,格式單點定義於 `shared/schema.ts`;Kotlin 端 `schema/` 為唯讀移植)
 - postMessage 協定(`shared/protocol.ts` 為單一定義處;`protocol/Messages.kt` 照抄,不另行擴充)
-- 作答紀錄(本模組擁有 JetBrains 版的儲存:`AttemptStore`,存在專案的 `.idea/workspace.xml`;與 VS Code 版不同步)
+- 作答紀錄與閱讀進度(本模組擁有 JetBrains 版的儲存:`AttemptStore`、`ProgressStore`,存在專案的 `.idea/workspace.xml`;與 VS Code 版不同步)
+- 頁面細節狀態(webview `setState` 的內容,只存在 controller 記憶體,同一個 IDE 工作階段內有效)
+- 自檢結果(核心移植自 `src/selfCheck/`,Kotlin 端在 `selfcheck/`;問題識別碼沿用 [walk-selfcheck](./walk-selfcheck.md) 的對外合約)
 - 一致性 fixture `tests/conformance/`(兩版共用,TS 版算出預期結果)
 
 ## E2E 覆蓋
 
 | Scenario 群 | 測試檔 | 狀態 |
 |---|---|---|
-| 移植的純邏輯(schema 驗證、錨驗證、snippet 預覽、ask-agent prompt、計分、語言與介面語言判定) | `ConformanceTest.kt` + `tests/conformance.test.ts`(同一組 fixture) | ⚠️ 部分 |
-| 協定解析與序列化、主題變數對應、color scheme 轉換、作答紀錄、ref 漂移、面板 HTML 結構 | `jetbrains/src/test/`(Kotlin 單元) | ⚠️ 部分 |
+| 移植的純邏輯(schema 驗證、錨驗證、snippet 預覽、ask-agent prompt、計分、語言與介面語言判定、自檢判定) | `ConformanceTest.kt` + `tests/conformance.test.ts`(同一組 fixture) | ⚠️ 部分 |
+| 協定解析與序列化、主題變數對應、color scheme 轉換、作答紀錄、閱讀進度與接續夾值、ref 漂移、面板 HTML 結構(含 state 注入)、自檢對象判定 | `jetbrains/src/test/`(Kotlin 單元) | ⚠️ 部分 |
 | host 文案與 `shared/i18n.ts` 一致 | `tests/jetbrainsBundle.test.ts` | ⚠️ 部分 |
 | 工具視窗、跳轉、主題切換、動作、JCEF 降級、多視窗、PyCharm | —(手動 checklist:`openspec/changes/archive/2026-12-16-add-jetbrains-player-core/tasks.md` 8.1,`runIde`/`runPyCharm`) | ❌ 無 |
+| 接續入口、頁面重新載入還原、自檢動作與結果工具視窗 | —(手動 checklist:`openspec/changes/archive/2026-12-17-reading-progress/tasks.md` 6.1,`runIde`/`runPyCharm`) | ❌ 無 |
 
 ## 已知限制與技術債
 
-- 尚未支援閱讀進度與導讀自檢(排在 change ②)、可設定的 ask-agent 送出目標、MCP bridge、URI handler(排在 change ③)(2026-12-16)
+- 尚未支援可設定的 ask-agent 送出目標、MCP bridge、URI handler(排在 change ③)(2026-12-17 更新)
+- 自檢結果選取後只開到導讀檔開頭,不跳到 JSON 路徑對應的位置;與 VS Code 版 Problems 面板的限制相同(2026-12-17)
+- 頁面細節狀態只存在記憶體,關掉 IDE 後只剩閱讀進度(步驟),展開的術語與捲動位置不保留——與 VS Code 版行為一致(2026-12-17)
 - 尚未上架 Marketplace:目前以 zip 從磁碟安裝;Marketplace 描述的雙語與 plugin 簽章待上架前處理(2026-12-16)
 - color scheme 對照只用跨語言通用的 key,上色比編輯器粗一些(例如 Java 專屬的語意分類不對應)(2026-12-16)
 - 2026.2 有 2 處已棄用 API(`DynamicBundle(String)` 建構子、`openTextEditor`),替代 API 在 2024.2 不存在,待提高最低版本時一併更換(2026-12-16)
@@ -49,3 +57,4 @@
 ## 變更歷史
 
 - 2026-12-16 `add-jetbrains-player-core` 新增 `jetbrains-integration` capability 與 JetBrains 版:Kotlin host(`jetbrains/`)以 JCEF 載入與 VS Code 版同一份 webview,透過 `acquireVsCodeApi` shim 說同一套協定,`ui/` 零修改;支援導讀列表、逐步導覽、跳轉、錨驗證、snippet 預覽、ref 漂移、quiz 與作答紀錄、ask-agent 退回剪貼簿、IDE 主題與 color scheme 配色、介面雙語、四個 IDE 動作。兩份 host 以一致性 fixture 防漂移,新增 repo 第一支 CI(含 `verifyPlugin` 對 2024.2 與最新正式版)。手動驗證時修正 Light 主題下術語卡變成深底(hover widget 改接 popup 色);verify 時修正讀不到 color scheme 時主題訊息送不出去
+- 2026-12-17 `reading-progress` JetBrains 版補上閱讀進度與自檢:`ProgressStore` 跨 IDE 重啟留存進度並在列表顯示接續入口;shim 新增 `setState` 通道(200ms 節流),頁面重新載入時由 host 注入還原;自檢核心移植成 Kotlin,TS 端 `checkRef` 改吃可注入的 git 查詢,新增 16 案 `tests/conformance/selfcheck/` fixture 讓兩版判定對齊;新增「自檢導讀」動作與 `CodeWalk Self-Check` 結果工具視窗(靜態宣告、第一次自檢才顯示,避開 internal 的動態註冊 API)
