@@ -49,4 +49,16 @@ class ColorSchemeThemeTest {
     fun `skips keys the scheme does not define, leaving them to the default rule`() {
         assertEquals(emptyList<ThemeTokenColorRule>(), rules.filter { "meta.annotation" in it.scope || "variable" in it.scope })
     }
+
+    @Test
+    fun `falls back to the IDE appearance when the color scheme cannot be read`() {
+        assertEquals("dark", editorKind({ error("scheme unavailable") }, { false }))
+        assertEquals("light", editorKind({ error("scheme unavailable") }, { true }))
+    }
+
+    @Test
+    fun `follows the color scheme background when it can be read`() {
+        assertEquals("dark", editorKind({ Color(0x1E, 0x1F, 0x22) }, { true }))
+        assertEquals("light", editorKind({ Color.WHITE }, { false }))
+    }
 }

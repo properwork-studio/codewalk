@@ -12,6 +12,7 @@ import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.ui.ColorUtil
+import com.intellij.ui.JBColor
 import com.properworkstudio.codewalk.protocol.ResolvedEditorTheme
 import com.properworkstudio.codewalk.protocol.ThemeTokenColorRule
 import java.awt.Color
@@ -87,4 +88,19 @@ fun currentEditorTheme(): ResolvedEditorTheme? = try {
 }
 
 /** 編輯器目前是淺色還是深色(依 color scheme,不依 IDE 外觀,兩者可以不同)。 */
-fun currentEditorKind(): String = if (ColorUtil.isDark(EditorColorsManager.getInstance().globalScheme.defaultBackground)) "dark" else "light"
+fun currentEditorKind(): String =
+    editorKind({ EditorColorsManager.getInstance().globalScheme.defaultBackground }, { JBColor.isBright() })
+
+/**
+ * 判定深淺色。讀不到 color scheme 時改依 IDE 外觀判斷——[currentEditorTheme] 已退回 null,
+ * 這裡若也拋出例外,整則 `themeChanged` 就送不出去,webview 無從套用預設配色
+ * (jetbrains-integration「無法讀取 color scheme」)。
+ */
+internal fun editorKind(schemeBackground: () -> Color, lafIsBright: () -> Boolean): String {
+    val dark = try {
+        ColorUtil.isDark(schemeBackground())
+    } catch (_: Exception) {
+        !lafIsBright()
+    }
+    return if (dark) "dark" else "light"
+}

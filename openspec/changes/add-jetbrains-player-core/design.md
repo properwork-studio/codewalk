@@ -57,7 +57,7 @@ jetbrains/
 | `src/extension.ts` + view 註冊 | `CodeWalkToolWindowFactory.kt` + `plugin.xml` | 建立 tool window。JCEF 不可用時改放說明面板(決策 7) |
 | `src/viewProvider.ts` | `WalkPlayerController.kt` | `@Service(Service.Level.PROJECT)`:**每個專案一個實例**,自然滿足「多個專案視窗各自獨立」 |
 | `getHtml()` + webview 生命週期 | `webview/WebviewPanel.kt`、`webview/WebviewHtml.kt` | JCEF 瀏覽器、資源服務、bridge(決策 3) |
-| `shared/protocol.ts` | `protocol/Messages.kt` | kotlinx.serialization 的 sealed class。`parseWebviewToHostMessage` 的驗證規則照搬:欄位型別不符就回 null 並丟棄該訊息 |
+| `shared/protocol.ts` | `protocol/Messages.kt` | sealed class,JSON 用 IDE 內建的 kotlinx-serialization-json tree API 手動讀寫(不用 serialization 編譯器外掛,plugin 不必另外打包依賴;導讀內容以原始 JSON 原封轉送)。`parseWebviewToHostMessage` 的驗證規則照搬:欄位型別不符就回 null 並丟棄該訊息;唯一刻意的差異是步驟與項目索引只接受整數 |
 | `shared/schema.ts`(驗證) | `schema/WalkValidator.kt`、`schema/CodewalkFile.kt` | 錯誤訊息**逐字相同**(固定英文,`interface-localization`),由 fixture 比對 |
 | `src/walkLoader.ts` | `WalkLoader.kt` | |
 | `src/anchorCheck.ts` | `AnchorCheck.kt` | |
@@ -99,7 +99,9 @@ jetbrains/
   - 例:`--vscode-editor-font-family` → `scheme.editorFontName`
   - 例:`--vscode-font-family` → `JBFont.label()`
 - **每一列同時寫好淺色與深色的退回值**,取不到時依 `JBColor.isBright()` 選用。這直接對應 `jetbrains-integration`「第三方主題缺少部分顏色定義」的 scenario,也解掉 proposal Open Questions 的「注入粒度」:41 個全對應,不存在「只對應子集」的模糊地帶。
-- **注入方式**:HTML 裡放一段 `<style id="codewalk-theme-vars">:root{…}</style>`。訂閱 `LafManagerListener.TOPIC` 與 `EditorColorsManager.TOPIC`,變動時重算,透過 `executeJavaScript` 替換這段 style 的內容。替換的是 style 文字,不是重新載入頁面,所以畫面與 step 不變。
+- **注入方式**:shim(帶 nonce 的第一個 script)以 CSSOM `document.documentElement.style.setProperty()` 寫入全部變數,並在 `<body>` 加上 `vscode-light`/`vscode-dark` class(`theme.css` 靠它選疊色)。訂閱 `LafManagerListener.TOPIC` 與 `EditorColorsManager.TOPIC`,變動時重算,透過 `executeJavaScript` 呼叫同一個函式更新。不重新載入頁面,所以畫面與 step 不變。
+  - 原本規劃插入 `<style id="codewalk-theme-vars">` 再替換內容,實作時改用 CSSOM:CSP 的 `style-src` 只放行 `http://codewalk.local`,CSSOM 操作不受它限制,也和 VS Code 注入變數的方式相同。
+  - `--vscode-editorHoverWidget-*` 對應 popup 的顏色,不對應 tooltip:新版 UI 的 Light 主題 tooltip 是深底,手動驗證時展開的術語卡因此變成深底深字。
 - `theme.css` 一行都不改,沿用 `--vscode-*` 名稱。替代方案是全面改名成中立的 `--cw-*`,**不採用**:VS Code 端會多一層轉換,換來的只是名稱好看。
 
 ### 決策 5:程式碼配色——color scheme 轉成 `ResolvedEditorTheme`,沿用既有的 `themeChanged`
@@ -156,7 +158,9 @@ webview 的走讀畫面一律會顯示「問 AI」按鈕,① 不能讓它沒有�
   ├── anchor/<case>/{walk.json, files/…, expected.json} # AnchorReport
   ├── snippet-preview/<case>/…                          # SnippetPreviewResult[]
   ├── ask-agent-prompt/<case>/…                         # prompt 全文
-  └── language/cases.json                               # 副檔名 → 語言
+  ├── quiz-score/<case>/{walk.json, input.json, expected.json}  # 及格門檻與計分
+  ├── language/cases.json                               # 副檔名 → 語言
+  └── locale/cases.json                                 # IDE 語言標籤 → 介面語言
   ```
 
   - TS 端:新增 `tests/conformance.test.ts`,掃描 fixture 呼叫既有函式比對。`tests/` 已在 tsconfig 的 include 裡。

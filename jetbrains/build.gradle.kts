@@ -37,6 +37,8 @@ repositories {
 dependencies {
     intellijPlatform {
         intellijIdeaCommunity(providers.gradleProperty("platformVersion"))
+        // Maven 版的 IDE(runPyCharm)不附執行環境;指定含 JCEF 的 JetBrains Runtime,面板才顯示得出來
+        jetbrainsRuntime()
         testFramework(TestFrameworkType.Platform)
     }
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
@@ -60,6 +62,19 @@ intellijPlatform {
                 types = listOf(IntelliJPlatformType.IntellijIdea)
                 channels = listOf(ProductRelease.Channel.RELEASE)
             }
+        }
+    }
+}
+
+// 在 PyCharm 沙盒裡跑,驗證「非 IDEA 的同平台 IDE」(tasks.md 8.1 的 ★ 項目)。
+// 和 runIde 一樣自動下載,不碰本機已安裝的 IDE:./gradlew runPyCharm --args=<專案路徑>
+intellijPlatformTesting {
+    runIde {
+        register("runPyCharm") {
+            type = IntelliJPlatformType.PyCharmCommunity
+            version = providers.gradleProperty("pyCharmVersion")
+            // PyCharm 已合併成單一產品,產品 API 查不到舊版 Community 安裝檔,改取 Maven 上的發行版
+            useInstaller = false
         }
     }
 }

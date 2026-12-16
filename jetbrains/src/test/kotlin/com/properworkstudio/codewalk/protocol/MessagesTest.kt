@@ -19,6 +19,7 @@ class MessagesTest {
         assertEquals(WebviewToHostMessage.NextStep, parse("""{"type":"nextStep"}"""))
         assertEquals(WebviewToHostMessage.PrevStep, parse("""{"type":"prevStep"}"""))
         assertEquals(WebviewToHostMessage.JumpToStep(3), parse("""{"type":"jumpToStep","stepIndex":3}"""))
+        assertEquals(WebviewToHostMessage.JumpToStep(3), parse("""{"type":"jumpToStep","stepIndex":3.0}"""))
         assertEquals(
             WebviewToHostMessage.QuizSubmitted(listOf(0.0, -1.0, 2.0)),
             parse("""{"type":"quizSubmitted","answers":[0,-1,2]}"""),
@@ -47,6 +48,8 @@ class MessagesTest {
     fun `rejects fields with the wrong type`() {
         assertNull(parse("""{"type":"selectWalkFile","path":1}"""))
         assertNull(parse("""{"type":"jumpToStep","stepIndex":"3"}"""))
+        assertNull(parse("""{"type":"jumpToStep","stepIndex":1.5}"""))
+        assertNull(parse("""{"type":"jumpToSnippet","stepIndex":1,"itemIndex":0.5}"""))
         assertNull(parse("""{"type":"quizSubmitted","answers":[0,"1"]}"""))
         assertNull(parse("""{"type":"quizSubmitted","answers":"0,1"}"""))
         assertNull(parse("""{"type":"openReference"}"""))

@@ -35,8 +35,13 @@ class AttemptStoreState {
 class AttemptStore : PersistentStateComponent<AttemptStoreState> {
     private var state = AttemptStoreState()
 
-    override fun getState(): AttemptStoreState = state
+    /** 回傳複本:IDE 在背景執行緒序列化時,不會撞上同時進行的 [record]/[clear]。 */
+    @Synchronized
+    override fun getState(): AttemptStoreState = AttemptStoreState().also { copy ->
+        copy.attempts = LinkedHashMap(state.attempts)
+    }
 
+    @Synchronized
     override fun loadState(state: AttemptStoreState) {
         this.state = state
     }

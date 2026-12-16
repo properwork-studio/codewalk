@@ -140,6 +140,15 @@ class AttemptStoreTest {
     }
 
     @Test
+    fun `persisted state is a snapshot that later writes do not mutate`() {
+        val store = AttemptStore()
+        store.record(root, walk, "abc", 100, QuizScore(3, 5, true))
+        val snapshot = store.state
+        store.clear(root, walk)
+        assertEquals(setOf(".codewalk/a.codewalk.json"), snapshot.attempts.keys)
+    }
+
+    @Test
     fun `restores persisted state`() {
         val saved = AttemptStore().apply { record(root, walk, "abc", 100, QuizScore(3, 5, true)) }.state
         val restored = AttemptStore().apply { loadState(saved) }

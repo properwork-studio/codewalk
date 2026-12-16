@@ -27,7 +27,7 @@
 - [x] 1.6(AFK, TDD)新增 `schema/CodewalkFile.kt` 與 `schema/WalkValidator.kt`,移植 `validateCodewalk`。**驗證**:`./gradlew test` 中 conformance 的 `schema/` 全綠,錯誤訊息逐字相同。
 - [ ] 1.7(AFK, TDD)新增 `WalkLoader.kt`,移植 `listWalkFiles`,並在 `webviewReady` 時送出真正的 `walkFileList`。**驗證**:用暫存目錄做單元測試,確認不合 schema 的檔案不列出;`runIde` 開本 repo,看到 `.codewalk/` 的導讀列表(`jetbrains-integration`「開啟面板看到導讀列表」)。 **〔實作完成、自動化測試綠燈;`runIde` 驗證待做,沙盒 IDE 首次啟動需使用者同意 JetBrains 授權條款〕**
 - [ ] 1.8(AFK)在 `JBCefApp.isSupported()` 為 false 時改放 Swing 說明面板(design.md 決策 7),文字先寫死英文,任務 6.2 再接上 bundle。**驗證**:暫時讓判斷回 false 跑一次 `runIde`,面板顯示原因與建議,沒有例外通知(`jetbrains-integration`「執行環境不支援內嵌瀏覽器」)。 **〔實作完成、自動化測試綠燈;`runIde` 驗證待做,沙盒 IDE 首次啟動需使用者同意 JetBrains 授權條款〕**
-- [ ] 1.9(HITL)更新 `openspec/decisions.md` 與 CLAUDE.md 的定位和分層:
+- [x] 1.9(HITL)更新 `openspec/decisions.md` 與 CLAUDE.md 的定位和分層:
   - `decisions.md` 新增「JetBrains 版」段落:Kotlin 全部重寫、同 repo、`com.properworkstudio.codewalk` 永久不改、zip → Marketplace 的發佈路徑、2024.2+ 且只依賴 platform、一致性 fixture
   - CLAUDE.md 的一句話定位從「VS Code extension」改成多 IDE;分層規則加入 `jetbrains/`(Kotlin host)⇄ 同一套 postMessage 協定;技術棧表格加一列
 
@@ -80,7 +80,7 @@
 ## 7. CI 與交付文件
 
 - [ ] 7.1(AFK)新增 repo 的第一支 workflow `.github/workflows/ci.yml`(design.md 決策 9),包含 `node` 與 `jetbrains` 兩個 job,`verifyPlugin` 對 2024.2 與最新正式版檢查。**驗證**:在本機用 `act`,或推上分支後由使用者確認兩個 job 都綠。push 由使用者執行。
-- [ ] 7.2(HITL)README(中英兩份)新增 JetBrains 版的安裝段落(從磁碟安裝 zip、支援的 IDE 與版本),以及開發段落(需要 JDK 17+ 和 pnpm、`./gradlew runIde`)。**驗證**:由使用者確認文案;照 README 從零執行一次,能建出 zip。
+- [x] 7.2(HITL)README(中英兩份)新增 JetBrains 版的安裝段落(從磁碟安裝 zip、支援的 IDE 與版本),以及開發段落(需要 JDK 17+ 和 pnpm、`./gradlew runIde`)。**驗證**:由使用者確認文案;照 README 從零執行一次,能建出 zip。
 
 ## 8. 驗證通過
 
@@ -88,7 +88,7 @@
   - 全部通過:`pnpm test`、`pnpm typecheck`、`pnpm format:check`、`pnpm build`、`./gradlew test buildPlugin verifyPlugin`
   - `pnpm relocate-anchors` 確認 repo 自身的導讀沒有失準
   - VS Code 版快速回歸:Extension Development Host 開啟面板,載入一份導讀、切換主題,行為不變(`ui/` 未改,確認建置流程沒被動到)
-  - 手動 checklist:在 `runIde`(IntelliJ IDEA)逐項確認,其中標 ★ 的項目要在 PyCharm 2024.2+ 再跑一次
+  - 手動 checklist:在 `runIde`(IntelliJ IDEA)逐項確認,其中標 ★ 的項目要在 PyCharm 2024.2+ 再跑一次(`./gradlew runPyCharm --args=<專案路徑>`,自動下載,不必另外安裝)
     - [ ] ★ 從磁碟安裝 zip 成功,重啟後出現 `CodeWalk` 工具視窗(「在 IntelliJ IDEA 安裝」「在非 IDEA 的同平台 IDE 安裝」)
     - [ ] 在 2024.1 的 IDE 安裝會被拒絕(「版本過舊的 IDE」)
     - [ ] ★ 有導讀的專案列出導讀;沒有 `.codewalk/` 的專案顯示空狀態,沒有例外通知

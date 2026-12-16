@@ -6,6 +6,7 @@
  */
 package com.properworkstudio.codewalk.protocol
 
+import com.properworkstudio.codewalk.isJsInteger
 import com.properworkstudio.codewalk.isJsNumber
 import com.properworkstudio.codewalk.isJsString
 import com.properworkstudio.codewalk.jsNumberOrNull
@@ -291,7 +292,9 @@ fun parseWebviewToHostMessage(data: JsonElement): WebviewToHostMessage? {
     // JS 的陣列也是 object,但讀不到 type,結果同樣是 null
     val d = data as? JsonObject ?: return null
     fun str(key: String) = d[key].jsStringOrNull()
-    fun index(key: String): Int? = d[key].jsNumberOrNull()?.toInt()
+    // 索引只接受整數。TS 版只檢查 typeof number,收到 1.5 會讀到不存在的步驟;
+    // Kotlin 端不照抄這個缺口,非整數直接丟棄(webview 本來就不會送出小數索引)
+    fun index(key: String): Int? = if (d[key].isJsInteger()) d[key].jsNumberOrNull()?.toInt() else null
 
     return when (d["type"].jsStringOrNull()) {
         "webviewReady" -> WebviewToHostMessage.WebviewReady
