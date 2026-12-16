@@ -18,6 +18,8 @@ docs/*.pdf
 # JetBrains 版的 Gradle 產物(jetbrains/build/ 與 jetbrains/.gradle/ 已被上方 build/、.gradle/ 涵蓋)
 jetbrains/.intellijPlatform/
 jetbrains/.kotlin/
+# 編輯器的 Java/Kotlin 擴充自動編譯的輸出,不是 Gradle 產物
+jetbrains/bin/
 
 # JetBrains IDE 的專案設定(含 CodeWalk 作答紀錄所在的 workspace.xml),屬個人環境
 .idea/
