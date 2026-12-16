@@ -1,8 +1,8 @@
 {
-  "title": "CodeWalk end-to-end walk: from the JSON contract to the side panel, and on to the agent bridge",
-  "ref": "7dec7aba62328da242692c7a72b00019c4e4a27a",
-  "regenerateHint": "Walk through CodeWalk's src/, shared/, and ui/ layers again (including the URI handler and MCP server), produce an English walk aligned to the current HEAD, output it to .codewalk/, and fill in the anchor field for every step and snippet; or run /explain-change in this repo with scope: whole-codebase.",
-  "passThreshold": 6,
+  "title": "CodeWalk end-to-end walk: from the JSON contract to the side panel, the agent bridge, and pre-handoff self-check",
+  "ref": "4567d5fc51f2e7cd443b9a85226fe839d82a8698",
+  "regenerateHint": "Walk through CodeWalk's src/, shared/, and ui/ layers again (including the URI handler, MCP server, and walk-selfcheck), produce an English walk aligned to the current HEAD, output it to .codewalk/, and fill in the anchor field for every step and snippet; or run /explain-change in this repo with scope: whole-codebase.",
+  "passThreshold": 8,
   "steps": [
     {
       "title": "Step 1: The big picture — what this project actually does",
@@ -825,7 +825,7 @@
       "file": "src/currentStepSnapshot.ts",
       "startLine": 26,
       "endLine": 61,
-      "narration": "`codewalk_current_step`'s return shape is deliberately designed so that having no active walk is a **legitimate state, not an error** — `{ active: false }` — callers don't need try/catch to handle \"the reader isn't currently looking at a walk,\" which is a perfectly normal situation.\n\n`buildCurrentStepSnapshot()` carries no business logic of its own: line numbers always go through the existing `effectiveLineRange()`, and paths always go through the existing `toWorkspaceRelativePath()` (the function that first showed up in step 1) — this is its third use: the panel's display, `askAgentPrompt.ts`, and now MCP. The anchor status is reported unchanged as `anchorStatus: input.stepStatus.kind`, and a stale step is reported honestly as `'stale'` rather than hidden — the same spirit as the stale warning line in step 26's prompt: better to let the agent know this can't be trusted than to hand it stale data and get a confidently wrong answer back.\n\n`buildAgentWalkList()` is the second example of the same pattern: it wraps `listWalkFiles()`, picking out only the fields an agent needs — `path` (converted to a relative path) and `title` — without re-scanning `.codewalk/`.\n\nTogether, these two functions demonstrate a posture that keeps recurring throughout this walk: **a new feature should reuse an existing single source of truth wherever possible, rather than standing up a parallel calculation just for its new entry point.** MCP, the panel's display, and the `askAgent` prompt — three entirely different use cases — share the same line-number conversion, the same path conversion, and the same anchor status.\n\nAnd that's where this walk ends: the panel went from \"the reader reads alone\" to \"an agent and the reader share the same reading progress\" — a third thing worth remembering, beyond the two things step 1 opened with. That's the whole walk. Hit the button below to check your understanding with the quiz.",
+      "narration": "`codewalk_current_step`'s return shape is deliberately designed so that having no active walk is a **legitimate state, not an error** — `{ active: false }` — callers don't need try/catch to handle \"the reader isn't currently looking at a walk,\" which is a perfectly normal situation.\n\n`buildCurrentStepSnapshot()` carries no business logic of its own: line numbers always go through the existing `effectiveLineRange()`, and paths always go through the existing `toWorkspaceRelativePath()` (the function that first showed up in step 1) — this is its third use: the panel's display, `askAgentPrompt.ts`, and now MCP. The anchor status is reported unchanged as `anchorStatus: input.stepStatus.kind`, and a stale step is reported honestly as `'stale'` rather than hidden — the same spirit as the stale warning line in step 26's prompt: better to let the agent know this can't be trusted than to hand it stale data and get a confidently wrong answer back.\n\n`buildAgentWalkList()` is the second example of the same pattern: it wraps `listWalkFiles()`, picking out only the fields an agent needs — `path` (converted to a relative path) and `title` — without re-scanning `.codewalk/`.\n\nTogether, these two functions demonstrate a posture that keeps recurring throughout this walk: **a new feature should reuse an existing single source of truth wherever possible, rather than standing up a parallel calculation just for its new entry point.** MCP, the panel's display, and the `askAgent` prompt — three entirely different use cases — share the same line-number conversion, the same path conversion, and the same anchor status.\n\nAnd that's where this walk ends: the panel went from \"the reader reads alone\" to \"an agent and the reader share the same reading progress\" — a third thing worth remembering, beyond the two things step 1 opened with. One piece is still missing, though: before an agent hands a walk over, how does it know the walk is right? The next four steps cover that.",
       "terms": [],
       "items": [
         {
@@ -846,6 +846,105 @@
         }
       ],
       "anchor": "/**\n * 組出 `codewalk_current_step` 的回傳內容。\n *\n * @param walk - 目前作用中的導讀;沒有作用中導讀時為 `undefined`\n * @param walkPath - 導讀檔的絕對路徑;與 `walk` 同時存在或同時缺席\n * @param stepStatus - 目前步驟的錨驗證結果,決定行號換算與回報的狀態\n *\n * @remarks\n * 行號一律走既有 `effectiveLineRange()`,路徑一律走既有 `toWorkspaceRelativePath()`\n * ——與面板顯示、`askAgentPrompt.ts` 用同一套邏輯,不重算(design.md 決策 5)。\n * 失準的步驟如實回報 `anchorStatus: 'stale'`,不隱藏(ask-agent capability\n * 「失準的步驟必須在提問中標明」的同一個精神,套用到查詢介面)。\n */\nexport function buildCurrentStepSnapshot(input: {\n  walk: CodewalkFile | undefined;\n  walkPath: string | undefined;\n  workspaceRoot: string | undefined;\n  stepIndex: number;\n  stepStatus: AnchorStatus;\n}): CurrentStepSnapshot {\n  if (!input.walk || !input.walkPath) return { active: false };\n  const step = input.walk.steps[input.stepIndex];\n  const { startLine, endLine } = effectiveLineRange(step, input.stepStatus);\n\n  return {\n    active: true,\n    walkPath: toWorkspaceRelativePath(input.workspaceRoot, input.walkPath),\n    walkTitle: input.walk.title,\n    stepIndex: input.stepIndex,\n    stepTitle: step.title,\n    file: step.file,\n    startLine,\n    endLine,\n    anchorStatus: input.stepStatus.kind,\n  };\n}"
+    },
+    {
+      "title": "Step 33: The gate before handoff — one self-check core, three entry points",
+      "file": "src/selfCheck/index.ts",
+      "startLine": 79,
+      "endLine": 114,
+      "narration": "The previous two steps let an agent **open** the panel and **query** where the reader is. This step looks the other way: after an agent produces a walk, how does it **check its own work** before a reader ever sees it?\n\nStep 13's anchor verification protects the reader — it only notices \"this step may not be trustworthy\" at playback time, after the author has already shipped. Self-check moves the same judgment earlier, so the agent that generated the walk can see the problems and fix them itself.\n\n`checkWalk()` is **the single judging core**: the CLI, the editor command, and the MCP tool all call it, make no judgments of their own, and only decide how to present the result. Same posture as step 32 — a new entry point doesn't get its own parallel logic.\n\nTwo things to notice in the code:\n\n**1. \"The tool couldn't run\" and \"the walk has problems\" are kept strictly apart.** Only an unreadable walk file throws `SelfCheckError`; invalid JSON and a broken schema come back as `Finding`s. Mixing them has a concrete cost: point the CLI at the wrong path and an agent would think the walk is broken and go \"fix\" a file that was never checked.\n\n**2. A schema failure returns early.** The location, anchor, and ref layers all assume a well-typed `CodewalkFile`; running them on malformed data would mean re-guarding against everything `validateCodewalk` already rejected.",
+      "terms": [
+        {
+          "term": "Finding",
+          "explanation": "One problem reported by self-check: a severity (`error` / `warning`), a stable identifier `code`, a JSON path into the walk (e.g. `steps[2]`), and a human-readable `message`. Only `error` flips `ok` to false; a warning never blocks handoff."
+        }
+      ],
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "FINDING_CODES: code is a public contract, on par with the .codewalk.json format",
+          "file": "src/selfCheck/findings.ts",
+          "startLine": 20,
+          "endLine": 30,
+          "anchor": "export const FINDING_CODES = [\n  'json-syntax',\n  'schema-invalid',\n  'file-missing',\n  'line-out-of-range',\n  'anchor-stale',\n  'anchor-shifted',\n  'anchor-absent',\n  'ref-unknown',\n  'ref-not-head',\n] as const;"
+        },
+        {
+          "kind": "tip",
+          "text": "Agents should branch on `code`, not parse `message` — the wording of `message` can change at any time, while adding or renaming a `code` is a breaking change that goes through an OpenSpec change."
+        }
+      ],
+      "anchor": "export async function checkWalk(walkPath: string, repoRoot: string): Promise<WalkCheckResult> {\n  const raw = readWalkFile(walkPath);\n\n  let data: unknown;\n  try {\n    data = JSON.parse(raw);\n  } catch (err) {\n    const findings: Finding[] = [\n      {\n        severity: 'error',\n        code: 'json-syntax',\n        path: '',\n        message: err instanceof Error ? err.message : 'Invalid JSON',\n      },\n    ];\n    return { walk: walkPath, ok: false, summary: summarize(findings), findings };\n  }\n\n  const validation = validateCodewalk(data);\n  if (!validation.valid) {\n    const findings: Finding[] = validation.errors.map((message) => ({\n      severity: 'error',\n      code: 'schema-invalid',\n      path: extractSchemaErrorPath(message),\n      message,\n    }));\n    return { walk: walkPath, ok: false, summary: summarize(findings), findings };\n  }\n\n  const findings: Finding[] = [\n    ...checkFileAndLineRanges(validation.value, repoRoot),\n    ...checkAnchors(validation.value, repoRoot),\n    ...(await checkRef(validation.value, repoRoot)),\n  ];\n  return { walk: walkPath, ok: summarize(findings).errors === 0, summary: summarize(findings), findings };\n}"
+    },
+    {
+      "title": "Step 34: Self-check and the player must never disagree — reusing the same judgment",
+      "file": "src/selfCheck/checks.ts",
+      "startLine": 157,
+      "endLine": 178,
+      "narration": "`shared/schema.ts` only validates *shape*: whether `file` is a well-formed relative path string and whether line numbers are positive integers — it never opens a file. The three layers self-check adds all need the filesystem or git, so they live in `src/`, not `shared/` (`shared/` is also used by the webview and can't touch `node:fs`).\n\nThe anchor layer **calls step 13's `checkAnchorAgainstLines()` verbatim**. This isn't just about writing less code: if self-check said \"fine\" while the player judged the same step stale, the author would have no idea which to believe. Sharing one function rules that disagreement out entirely.\n\nThe loop has two `continue`s, and both exist to **keep one fact from being counted twice or counted wrong**:\n\n- `diff` items have no `anchor` field by schema (they use `diffText` as their own snapshot) — checking them anyway would give every walk containing a diff a permanent, unfixable `anchor-absent`.\n- When a file is missing, the location layer already reported `file-missing`; reporting `stale` again here would count one missing file as two errors. This bug was caught during verify.\n\nThe severity split is worth noting too: `stale` (the content no longer matches) is an error; `shifted` (the content is still there, just moved) and a missing `anchor` are warnings — the walk still plays, just less precisely.",
+      "terms": [],
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "checkRef: the same fact means opposite things at two different moments",
+          "file": "src/selfCheck/checks.ts",
+          "startLine": 207,
+          "endLine": 239,
+          "anchor": "/**\n * Ref layer: unlike playback (where `ref` != HEAD is expected drift over\n * time), a mismatch at generation time is almost always the generator\n * getting the ref wrong — see design.md decision 7 for why the same fact\n * carries opposite meaning in these two moments. Both findings are warnings:\n * the walk still plays either way.\n */\nexport async function checkRef(walk: CodewalkFile, repoRoot: string): Promise<Finding[]> {\n  if (!(await isGitRepo(repoRoot))) return [];\n\n  const findings: Finding[] = [];\n  const [exists, head] = await Promise.all([commitExists(repoRoot, walk.ref), getHead(repoRoot)]);\n\n  if (!exists) {\n    findings.push({\n      severity: 'warning',\n      code: 'ref-unknown',\n      path: 'ref',\n      message: `ref \"${walk.ref}\" does not resolve to a commit in this repo`,\n    });\n    return findings;\n  }\n  if (head !== null && head !== walk.ref) {\n    findings.push({\n      severity: 'warning',\n      code: 'ref-not-head',\n      path: 'ref',\n      message:\n        'ref does not match the current HEAD — expected at generation time unless this walk was made ahead of a commit',\n    });\n  }\n  return findings;\n}"
+        },
+        {
+          "kind": "pitfall",
+          "misconception": "`ref` ≠ HEAD is just ordinary drift, safe to ignore the same way playback does.",
+          "reality": "At playback time it is ordinary drift (step 12); **at generation time** it almost always means the generator filled in the wrong ref. Same fact, opposite meaning at the two moments — so self-check flags it as a warning instead of reusing the playback interpretation."
+        }
+      ],
+      "anchor": "export function checkAnchors(walk: CodewalkFile, repoRoot: string): Finding[] {\n  const findings: Finding[] = [];\n  const lineCache = new Map<string, string[] | null>();\n\n  function linesFor(file: string): string[] | null {\n    if (!lineCache.has(file)) {\n      lineCache.set(file, readLinesOrNull(repoRoot, file));\n    }\n    return lineCache.get(file) ?? null;\n  }\n\n  for (const ref of collectCodeRefs(walk)) {\n    // `diff` items structurally have no `anchor` field — flagging them here would be a\n    // permanent, unfixable false positive on every diff item in every walk.\n    if (ref.kind === 'diff') continue;\n    const status = checkAnchorAgainstLines(linesFor(ref.file), ref.startLine, ref.endLine, ref.anchor);\n    if (status.kind === 'stale' && status.reason === 'fileMissing') continue;\n    const finding = findingForAnchorStatus(ref, status);\n    if (finding) findings.push(finding);\n  }\n  return findings;\n}"
+    },
+    {
+      "title": "Step 35: The command-line entry point — exit codes are for agents to read",
+      "file": "src/cli.ts",
+      "startLine": 94,
+      "endLine": 135,
+      "narration": "The CLI's main users are agents, not people, so **what the exit code means matters more than the text it prints**:\n\n- `0`: passed\n- `1`: the walk has problems (errors; with `--strict`, warnings count too)\n- `2`: the tool couldn't run (file not found, repo root not found, bad arguments)\n\nThe 1-vs-2 split is step 33's \"tool error vs. walk problem\" carried across the process boundary — an agent seeing 1 fixes the walk, an agent seeing 2 fixes how it called the tool. `--json` prints a `WalkCheckResult[]` with exactly the same shape the MCP tool returns, so an agent doesn't need two parsers for two sources.\n\nNote that `run()` only **returns** the exit code and never sets `process.exitCode` itself — that's left to the 13-line `cliMain.ts`. This keeps `cli.ts` free of top-level side effects, so tests can import it and call `run()` directly.\n\nThe CLI ships as a standalone npm package, `@properworkstudio/codewalk-check`, with a version number independent of the extension. Both only need bumping together when the `.codewalk.json` format contract changes, since both depend on the same `validateCodewalk`.",
+      "terms": [
+        {
+          "term": "Exit code",
+          "explanation": "The integer a process hands back to its caller when it ends. By convention 0 means success and anything else means failure; shell scripts, CI, and agents all branch on it without having to parse the output text."
+        }
+      ],
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "buildCli: deliberately no external: ['vscode']",
+          "file": "esbuild.js",
+          "startLine": 47,
+          "endLine": 64,
+          "anchor": "// Deliberately no `external: ['vscode']` here: this entry ships standalone via\n// `npx` with no extension host around it, so an accidental import of `vscode`\n// (directly or transitively) must fail the build, not fail silently for a\n// user running the CLI for the first time (design.md decision 12,\n// `add-walk-selfcheck`).\nasync function buildCli() {\n  const ctx = await esbuild.context({\n    entryPoints: ['src/cliMain.ts'],\n    bundle: true,\n    outfile: 'cli/dist/index.js',\n    platform: 'node',\n    format: 'cjs',\n    target: 'node18',\n    sourcemap: !production,\n    minify: production,\n  });\n  return ctx;\n}"
+        },
+        {
+          "kind": "tip",
+          "text": "The extension build marks `vscode` as external (VS Code provides it at runtime); the CLI build deliberately doesn't. If anyone accidentally lets the CLI import `vscode`, even transitively, **the build fails outright** — rather than blowing up the first time a user runs `npx`. `src/cli.build.test.ts` guards the same line."
+        }
+      ],
+      "anchor": "export async function run(argv: string[]): Promise<number> {\n  const options = parseArgs(argv);\n  if (options.paths.length === 0) {\n    printHelp();\n    return 2;\n  }\n\n  const results: WalkCheckResult[] = [];\n  for (const walkPath of options.paths) {\n    let repoRoot: string;\n    try {\n      repoRoot = options.root ?? findRepoRoot(walkPath);\n    } catch (err) {\n      if (err instanceof SelfCheckError) {\n        process.stderr.write(`Tool error: ${err.message}\\n`);\n        return 2;\n      }\n      throw err;\n    }\n\n    try {\n      results.push(await checkWalk(walkPath, repoRoot));\n    } catch (err) {\n      if (err instanceof SelfCheckError) {\n        process.stderr.write(`Tool error: ${err.message}\\n`);\n        return 2;\n      }\n      throw err;\n    }\n  }\n\n  if (options.json) {\n    process.stdout.write(`${JSON.stringify(results, null, 2)}\\n`);\n  } else {\n    results.forEach((result, i) => {\n      if (i > 0) process.stdout.write('\\n');\n      printReport(result);\n    });\n  }\n\n  return results.some((r) => fails(r, options.strict)) ? 1 : 0;\n}"
+    },
+    {
+      "title": "Step 36: The other two entry points — the Problems panel and the MCP tool",
+      "file": "src/selfCheckCommand.ts",
+      "startLine": 82,
+      "endLine": 108,
+      "narration": "The editor command \"CodeWalk: Self-Check Walk\" decides **which walk to check** in this order: the `.codewalk.json` open in the active editor → the walk currently playing in the panel → otherwise a QuickPick for the reader to choose. It contains no judgment of its own and hands everything to `checkWalk()`.\n\nResults go into the **Problems panel**, with `Finding.severity` mapped one-to-one onto `DiagnosticSeverity` — no second opinion. One limitation is deliberately accepted: there's no position-aware JSON parser yet, so every diagnostic sits on line 1 of the walk file, and paths like `steps[3]` in the message tell you which part to look at. Precise positioning is listed in `docs/future-work.md` as follow-up work, not an oversight.\n\nThe third entry point is the `codewalk_check_walk` tool added to step 31's MCP server (see the snippet below): the path first goes through `resolveInWorkspace()` to block anything escaping the workspace, then into the same `checkWalk()`. The return shape deliberately matches the CLI's `--json`, and a `SelfCheckError` becomes `toolError: true` — the same \"tool error vs. walk problem\" split again.\n\nWith this, the relationship between agent and panel is complete: **self-check after generating → open the panel via URI → query where the reader is via MCP → the reader selects text and asks back**. The walk started from a JSON contract and ends with the reader and the agent sharing the same reading context. That's the whole walk. Hit the button below to check your understanding with the quiz.",
+      "terms": [],
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "codewalk_check_walk: the same core, wrapped in MCP's return format",
+          "file": "src/mcpServer.ts",
+          "startLine": 78,
+          "endLine": 104,
+          "anchor": "  server.registerTool(\n    'codewalk_check_walk',\n    {\n      title: 'CodeWalk check walk',\n      description:\n        '對指定的導讀執行 walk-selfcheck(唯讀,只報告不修復——不會修改導讀檔或任何被引用的程式碼)。' +\n        '回傳結構與命令列 `--json` 輸出完全相同(單一物件包在陣列中),不需要為兩個來源各寫一套解析。',\n      inputSchema: { walk: z.string().describe('導讀檔的 workspace 相對路徑') },\n    },\n    async ({ walk }) => {\n      const absPath = resolveInWorkspace(workspaceRoot, walk);\n      if (absPath === null || !existsSync(absPath)) {\n        return {\n          content: [\n            { type: 'text', text: JSON.stringify({ toolError: true, message: `Walk not found: ${walk}` }) },\n          ],\n        };\n      }\n      try {\n        const result = await checkWalk(absPath, workspaceRoot);\n        return { content: [{ type: 'text', text: JSON.stringify([result]) }] };\n      } catch (err) {\n        const message = err instanceof SelfCheckError ? err.message : String(err);\n        return { content: [{ type: 'text', text: JSON.stringify({ toolError: true, message }) }] };\n      }\n    },\n  );"
+        }
+      ],
+      "anchor": "  return vscode.commands.registerCommand('codewalk.selfCheckWalk', async () => {\n    const root = getWorkspaceRoot();\n    if (!root) {\n      void vscode.window.showInformationMessage(t('host.noWorkspace'));\n      return;\n    }\n\n    const target = determineSelfCheckTarget(\n      vscode.window.activeTextEditor?.document.uri.fsPath,\n      provider.getCurrentWalkPath(),\n    );\n    const walkPath = target.kind === 'needsSelection' ? await pickWalkPath(root) : target.path;\n    if (!walkPath) return;\n\n    let result: WalkCheckResult;\n    try {\n      result = await checkWalk(walkPath, root);\n    } catch (err) {\n      const message = err instanceof SelfCheckError ? err.message : String(err);\n      void vscode.window.showErrorMessage(t('selfCheck.toolError', { message }));\n      return;\n    }\n\n    diagnostics.clear();\n    diagnostics.set(vscode.Uri.file(walkPath), result.findings.map(toDiagnostic));\n    showSummary(result);\n  });"
     }
   ],
   "quiz": [
@@ -975,6 +1074,38 @@
         "Wrong: activationEvents is declared per-extension based on what that extension actually uses — there's no such thing as a mandatory event.",
         "Wrong: missing it isn't slower, it's that this activation path never fires at all — a functional difference, not a performance one.",
         "Wrong: views/commands infer onView:/onCommand: events, which don't cover URI activation — a completely separate activation path."
+      ]
+    },
+    {
+      "question": "The self-check CLI uses exit codes 1 and 2 for two kinds of failure. Why split them instead of returning any non-zero code?",
+      "options": [
+        "1 means the walk has problems and 2 means the tool itself couldn't run — if they were mixed, an agent pointed at the wrong path would think the walk was broken and go fix a file that was never checked",
+        "1 means warning and 2 means error, so the agent can decide by severity whether to fix",
+        "1 is for humans and 2 is for agents, since the two audiences need different output formats",
+        "It just follows Unix convention; agents don't actually read exit codes, only the output text"
+      ],
+      "correctIndex": 0,
+      "optionExplanations": [
+        "Correct: `checkWalk()` only throws `SelfCheckError` when the file can't be read; problems inside the walk (including invalid JSON and a broken schema) come back as `Finding`s. The CLI carries that split into its exit codes, so the agent knows whether to fix the walk or fix how it called the tool.",
+        "Wrong: warnings don't affect the exit code by default — only `--strict` makes warnings return 1. Code 2 has nothing to do with severity; it means the tool couldn't run.",
+        "Wrong: the output format is controlled by `--json`, independent of the exit code.",
+        "Wrong: exit codes are exactly what agents and scripts branch on; the text output isn't a stable contract at all (even `message` is explicitly not a contract — branch on `code`)."
+      ]
+    },
+    {
+      "question": "Why does self-check's anchor layer call the player's own `checkAnchorAgainstLines()` instead of a separate, stricter check?",
+      "options": [
+        "Because the schema already guarantees anchors are correct, so self-check is a formality",
+        "To guarantee self-check and the player always agree on what counts as stale — if self-check said fine while playback said stale, the author wouldn't know which to trust",
+        "Because the CLI can't import anything under `src/`, only functions from `shared/`",
+        "For performance: a separate implementation would read every file twice"
+      ],
+      "correctIndex": 1,
+      "optionExplanations": [
+        "Wrong: the schema never opens referenced files, so it can't verify whether an anchor matches the code.",
+        "Correct: self-check is valuable because it surfaces ahead of time what the reader would hit during playback; once the judgment logic forks, the two can contradict each other. One shared function rules that out entirely.",
+        "Wrong: the CLI already imports `src/selfCheck/` and `src/anchorCheck.ts` — the only thing it can't touch is the `vscode` module.",
+        "Wrong: each layer keeps its own file cache; read counts aren't why this decision was made."
       ]
     }
   ]

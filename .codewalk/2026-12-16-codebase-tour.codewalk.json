@@ -1,8 +1,8 @@
 {
-  "title": "CodeWalk 全專案導讀:從 JSON 合約到側邊面板,再到 agent 橋接的一條龍",
-  "ref": "7dec7aba62328da242692c7a72b00019c4e4a27a",
-  "regenerateHint": "請重新走過 CodeWalk 的 src/、shared/、ui/ 三層(含 URI handler 與 MCP server),產生一份對齊目前 HEAD 的全專案導讀,輸出到 .codewalk/ 並為每個 step 與 snippet 填入 anchor 欄位;也可在本 repo 執行 /explain-change,範圍:whole-codebase。",
-  "passThreshold": 6,
+  "title": "CodeWalk 全專案導讀:從 JSON 合約到側邊面板,再到 agent 橋接與交件前自檢",
+  "ref": "4567d5fc51f2e7cd443b9a85226fe839d82a8698",
+  "regenerateHint": "請重新走過 CodeWalk 的 src/、shared/、ui/ 三層(含 URI handler、MCP server 與 walk-selfcheck),產生一份對齊目前 HEAD 的全專案導讀,輸出到 .codewalk/ 並為每個 step 與 snippet 填入 anchor 欄位;也可在本 repo 執行 /explain-change,範圍:whole-codebase。",
+  "passThreshold": 8,
   "steps": [
     {
       "title": "第 1 步:先看全貌——這個專案到底在做什麼",
@@ -825,7 +825,7 @@
       "file": "src/currentStepSnapshot.ts",
       "startLine": 26,
       "endLine": 61,
-      "narration": "`codewalk_current_step` 的回傳形狀刻意設計成**沒有作用中導讀是合法狀態,不是錯誤**——`{ active: false }`,呼叫端不必用 try/catch 處理「讀者現在沒在看導讀」這種完全正常的情況。\n\n`buildCurrentStepSnapshot()` 沒有自己的業務邏輯,行號一律走既有 `effectiveLineRange()`,路徑一律走既有 `toWorkspaceRelativePath()`(第 1 步就出現過的那個函式)——這是它第三次被用到:面板顯示、`askAgentPrompt.ts`、現在加上 MCP。錨定狀態原封不動回報 `anchorStatus: input.stepStatus.kind`,失準的步驟如實標成 `'stale'`,不隱藏——跟第 26 步 prompt 裡的 stale 警語是同一個精神:寧可讓 agent 知道這裡不可靠,也不要讓它拿著過期資訊給出一個自信的錯答案。\n\n`buildAgentWalkList()` 是同一個模式的第二個例子:包一層 `listWalkFiles()`,只挑 agent 用得到的 `path`(換算成相對路徑)跟 `title`,不重新掃描 `.codewalk/`。\n\n這兩個函式合起來示範了這份導讀反覆出現的一個姿態:**新功能盡量重用既有的單一真相來源,而不是為了新入口另開一份平行的計算邏輯。** MCP、面板顯示、`askAgent` prompt——三個完全不同的使用情境,共用同一套行號換算、同一套路徑換算、同一份錨定狀態。\n\n到這裡,面板從「讀者自己讀」變成「agent 與讀者共享同一份閱讀進度」的雙向關係——這正是這份導讀最開頭第 1 步提到的兩件事之外,值得記住的第三件事。走完了。按下方按鈕進 quiz 驗收一下。",
+      "narration": "`codewalk_current_step` 的回傳形狀刻意設計成**沒有作用中導讀是合法狀態,不是錯誤**——`{ active: false }`,呼叫端不必用 try/catch 處理「讀者現在沒在看導讀」這種完全正常的情況。\n\n`buildCurrentStepSnapshot()` 沒有自己的業務邏輯,行號一律走既有 `effectiveLineRange()`,路徑一律走既有 `toWorkspaceRelativePath()`(第 1 步就出現過的那個函式)——這是它第三次被用到:面板顯示、`askAgentPrompt.ts`、現在加上 MCP。錨定狀態原封不動回報 `anchorStatus: input.stepStatus.kind`,失準的步驟如實標成 `'stale'`,不隱藏——跟第 26 步 prompt 裡的 stale 警語是同一個精神:寧可讓 agent 知道這裡不可靠,也不要讓它拿著過期資訊給出一個自信的錯答案。\n\n`buildAgentWalkList()` 是同一個模式的第二個例子:包一層 `listWalkFiles()`,只挑 agent 用得到的 `path`(換算成相對路徑)跟 `title`,不重新掃描 `.codewalk/`。\n\n這兩個函式合起來示範了這份導讀反覆出現的一個姿態:**新功能盡量重用既有的單一真相來源,而不是為了新入口另開一份平行的計算邏輯。** MCP、面板顯示、`askAgent` prompt——三個完全不同的使用情境,共用同一套行號換算、同一套路徑換算、同一份錨定狀態。\n\n到這裡,面板從「讀者自己讀」變成「agent 與讀者共享同一份閱讀進度」的雙向關係——這正是這份導讀最開頭第 1 步提到的兩件事之外,值得記住的第三件事。不過還差最後一塊:agent 交出導讀之前,怎麼確定它是對的?接下來四步看這件事。",
       "terms": [],
       "items": [
         {
@@ -846,6 +846,105 @@
         }
       ],
       "anchor": "/**\n * 組出 `codewalk_current_step` 的回傳內容。\n *\n * @param walk - 目前作用中的導讀;沒有作用中導讀時為 `undefined`\n * @param walkPath - 導讀檔的絕對路徑;與 `walk` 同時存在或同時缺席\n * @param stepStatus - 目前步驟的錨驗證結果,決定行號換算與回報的狀態\n *\n * @remarks\n * 行號一律走既有 `effectiveLineRange()`,路徑一律走既有 `toWorkspaceRelativePath()`\n * ——與面板顯示、`askAgentPrompt.ts` 用同一套邏輯,不重算(design.md 決策 5)。\n * 失準的步驟如實回報 `anchorStatus: 'stale'`,不隱藏(ask-agent capability\n * 「失準的步驟必須在提問中標明」的同一個精神,套用到查詢介面)。\n */\nexport function buildCurrentStepSnapshot(input: {\n  walk: CodewalkFile | undefined;\n  walkPath: string | undefined;\n  workspaceRoot: string | undefined;\n  stepIndex: number;\n  stepStatus: AnchorStatus;\n}): CurrentStepSnapshot {\n  if (!input.walk || !input.walkPath) return { active: false };\n  const step = input.walk.steps[input.stepIndex];\n  const { startLine, endLine } = effectiveLineRange(step, input.stepStatus);\n\n  return {\n    active: true,\n    walkPath: toWorkspaceRelativePath(input.workspaceRoot, input.walkPath),\n    walkTitle: input.walk.title,\n    stepIndex: input.stepIndex,\n    stepTitle: step.title,\n    file: step.file,\n    startLine,\n    endLine,\n    anchorStatus: input.stepStatus.kind,\n  };\n}"
+    },
+    {
+      "title": "第 33 步:交件前的關卡——一個核心、三個入口的自檢",
+      "file": "src/selfCheck/index.ts",
+      "startLine": 79,
+      "endLine": 114,
+      "narration": "前面兩步讓 agent 能**打開**面板、**查詢**讀者讀到哪;這一步開始看另一個方向:agent 產完導讀、交給讀者之前,怎麼**自己先驗一次**。\n\n第 13 步的錨點驗證保護的是讀者——播放時才發現「這一步可能不可信」,但那時作者已經交件。自檢把同一套判定往前搬到交件前,讓產生導讀的 agent 自己就能看到問題、自己修。\n\n`checkWalk()` 是**唯一的判定核心**:CLI、編輯器指令、MCP 工具三個入口都呼叫它,自己不做任何判斷,只決定怎麼呈現結果。這跟第 32 步的姿態一樣——新入口不另開平行的計算邏輯。\n\n讀程式碼時注意兩件事:\n\n**一、「工具沒跑成」與「導讀有問題」嚴格分開。** 只有讀不到導讀檔才 `throw SelfCheckError`;JSON 語法錯、schema 不合法,都是以 `Finding` 回傳。混在一起的後果很具體:CLI 被指到錯的路徑時,agent 會以為導讀壞了,跑去「修」一份根本沒被檢查過的檔案。\n\n**二、schema 沒過就提早回傳。** 位置、錨點、ref 三層都假設拿到的是型別正確的 `CodewalkFile`;讓它們在畸形資料上跑,等於要把 `validateCodewalk` 已經擋過的情況再防一次。",
+      "terms": [
+        {
+          "term": "Finding",
+          "explanation": "自檢回報的一筆問題:嚴重度(`error` / `warning`)、穩定的識別碼 `code`、指向導讀內位置的 JSON 路徑(如 `steps[2]`),以及人看的 `message`。只有 `error` 會讓 `ok` 變成 false,warning 永遠不會擋交件。"
+        }
+      ],
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "FINDING_CODES:code 是對外合約,地位等同 .codewalk.json 格式",
+          "file": "src/selfCheck/findings.ts",
+          "startLine": 20,
+          "endLine": 30,
+          "anchor": "export const FINDING_CODES = [\n  'json-syntax',\n  'schema-invalid',\n  'file-missing',\n  'line-out-of-range',\n  'anchor-stale',\n  'anchor-shifted',\n  'anchor-absent',\n  'ref-unknown',\n  'ref-not-head',\n] as const;"
+        },
+        {
+          "kind": "tip",
+          "text": "agent 應該依 `code` 分支,而不是解析 `message`——`message` 的措辭隨時可能改,`code` 新增或改名則視同破壞性變更,要走 OpenSpec change。"
+        }
+      ],
+      "anchor": "export async function checkWalk(walkPath: string, repoRoot: string): Promise<WalkCheckResult> {\n  const raw = readWalkFile(walkPath);\n\n  let data: unknown;\n  try {\n    data = JSON.parse(raw);\n  } catch (err) {\n    const findings: Finding[] = [\n      {\n        severity: 'error',\n        code: 'json-syntax',\n        path: '',\n        message: err instanceof Error ? err.message : 'Invalid JSON',\n      },\n    ];\n    return { walk: walkPath, ok: false, summary: summarize(findings), findings };\n  }\n\n  const validation = validateCodewalk(data);\n  if (!validation.valid) {\n    const findings: Finding[] = validation.errors.map((message) => ({\n      severity: 'error',\n      code: 'schema-invalid',\n      path: extractSchemaErrorPath(message),\n      message,\n    }));\n    return { walk: walkPath, ok: false, summary: summarize(findings), findings };\n  }\n\n  const findings: Finding[] = [\n    ...checkFileAndLineRanges(validation.value, repoRoot),\n    ...checkAnchors(validation.value, repoRoot),\n    ...(await checkRef(validation.value, repoRoot)),\n  ];\n  return { walk: walkPath, ok: summarize(findings).errors === 0, summary: summarize(findings), findings };\n}"
+    },
+    {
+      "title": "第 34 步:自檢與播放器絕不能意見分歧——重用同一套判定",
+      "file": "src/selfCheck/checks.ts",
+      "startLine": 157,
+      "endLine": 178,
+      "narration": "`shared/schema.ts` 只驗「形狀」:`file` 是不是合法的相對路徑字串、行號是不是正整數——它從不打開檔案。自檢補上的三層都需要碰檔案系統或 git,所以住在 `src/`,不在 `shared/`(`shared/` 也供 webview 使用,不能碰 `node:fs`)。\n\n錨點這層**原封不動呼叫第 13 步的 `checkAnchorAgainstLines()`**。這不只是為了少寫程式碼:如果自檢說「沒問題」、播放器卻判成 stale,作者會完全不知道該信誰。兩邊共用同一個函式,就從根本排除這種分歧。\n\n這段迴圈裡有兩個 `continue`,都是在**避免同一件事被算兩次或被錯算**:\n\n- `diff` 項目在 schema 上本來就沒有 `anchor` 欄位(它用 `diffText` 當自己的快照)——若照樣檢查,每份含 diff 的導讀都會永遠多一個修不掉的 `anchor-absent`。\n- 檔案不存在時,位置層已經回報了 `file-missing`;錨點層若再報一次 `stale`,一個缺檔會被算成兩個錯誤。這是 verify 階段才抓到的 bug。\n\n嚴重度怎麼分也值得看:`stale`(內容對不上)是 error;`shifted`(內容還在,只是位移)和缺 `anchor` 是 warning——導讀照樣能播,只是不夠精準。",
+      "terms": [],
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "checkRef:同一個事實,在兩個時間點意義相反",
+          "file": "src/selfCheck/checks.ts",
+          "startLine": 207,
+          "endLine": 239,
+          "anchor": "/**\n * Ref layer: unlike playback (where `ref` != HEAD is expected drift over\n * time), a mismatch at generation time is almost always the generator\n * getting the ref wrong — see design.md decision 7 for why the same fact\n * carries opposite meaning in these two moments. Both findings are warnings:\n * the walk still plays either way.\n */\nexport async function checkRef(walk: CodewalkFile, repoRoot: string): Promise<Finding[]> {\n  if (!(await isGitRepo(repoRoot))) return [];\n\n  const findings: Finding[] = [];\n  const [exists, head] = await Promise.all([commitExists(repoRoot, walk.ref), getHead(repoRoot)]);\n\n  if (!exists) {\n    findings.push({\n      severity: 'warning',\n      code: 'ref-unknown',\n      path: 'ref',\n      message: `ref \"${walk.ref}\" does not resolve to a commit in this repo`,\n    });\n    return findings;\n  }\n  if (head !== null && head !== walk.ref) {\n    findings.push({\n      severity: 'warning',\n      code: 'ref-not-head',\n      path: 'ref',\n      message:\n        'ref does not match the current HEAD — expected at generation time unless this walk was made ahead of a commit',\n    });\n  }\n  return findings;\n}"
+        },
+        {
+          "kind": "pitfall",
+          "misconception": "`ref` ≠ HEAD 就是正常的漂移,跟播放時一樣不必理會。",
+          "reality": "播放時這確實是正常漂移(第 12 步);但在**產生當下**,它幾乎一定代表產生器填錯了 ref。同一個事實,兩個時間點的意義剛好相反——所以自檢把它列為 warning 提醒,而不是沿用播放端的解讀。"
+        }
+      ],
+      "anchor": "export function checkAnchors(walk: CodewalkFile, repoRoot: string): Finding[] {\n  const findings: Finding[] = [];\n  const lineCache = new Map<string, string[] | null>();\n\n  function linesFor(file: string): string[] | null {\n    if (!lineCache.has(file)) {\n      lineCache.set(file, readLinesOrNull(repoRoot, file));\n    }\n    return lineCache.get(file) ?? null;\n  }\n\n  for (const ref of collectCodeRefs(walk)) {\n    // `diff` items structurally have no `anchor` field — flagging them here would be a\n    // permanent, unfixable false positive on every diff item in every walk.\n    if (ref.kind === 'diff') continue;\n    const status = checkAnchorAgainstLines(linesFor(ref.file), ref.startLine, ref.endLine, ref.anchor);\n    if (status.kind === 'stale' && status.reason === 'fileMissing') continue;\n    const finding = findingForAnchorStatus(ref, status);\n    if (finding) findings.push(finding);\n  }\n  return findings;\n}"
+    },
+    {
+      "title": "第 35 步:命令列入口——退出碼是給 agent 讀的",
+      "file": "src/cli.ts",
+      "startLine": 94,
+      "endLine": 135,
+      "narration": "CLI 的使用者主要是 agent,不是人,所以**退出碼的語意比輸出的文字更重要**:\n\n- `0`:通過\n- `1`:導讀有問題(有 error;加 `--strict` 時 warning 也算)\n- `2`:工具沒跑成(找不到檔案、找不到 repo 根目錄、參數不對)\n\n1 和 2 的區分,就是第 33 步「工具錯誤 vs. 導讀問題」在行程邊界上的延伸——agent 看到 1 去修導讀,看到 2 去檢查自己的呼叫方式。`--json` 輸出的是 `WalkCheckResult[]`,跟 MCP 工具回傳的結構完全相同,agent 不必為兩個來源各寫一套解析。\n\n注意 `run()` 只**回傳**退出碼,不自己設定 `process.exitCode`——那件事交給只有 13 行的 `cliMain.ts`。這樣 `cli.ts` 沒有任何頂層副作用,測試可以直接 import 並呼叫 `run()`。\n\nCLI 會發成獨立的 npm 套件 `@properworkstudio/codewalk-check`,版號也獨立於 extension。只有 `.codewalk.json` 格式合約變動時兩邊才要一起升版,因為兩邊依賴同一份 `validateCodewalk`。",
+      "terms": [
+        {
+          "term": "退出碼(exit code)",
+          "explanation": "行程結束時回給呼叫端的整數。慣例 0 代表成功、非零代表失敗;shell 腳本、CI 與 agent 都靠它判斷下一步,不必解析輸出文字。"
+        }
+      ],
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "buildCli:刻意不設 external: ['vscode']",
+          "file": "esbuild.js",
+          "startLine": 47,
+          "endLine": 64,
+          "anchor": "// Deliberately no `external: ['vscode']` here: this entry ships standalone via\n// `npx` with no extension host around it, so an accidental import of `vscode`\n// (directly or transitively) must fail the build, not fail silently for a\n// user running the CLI for the first time (design.md decision 12,\n// `add-walk-selfcheck`).\nasync function buildCli() {\n  const ctx = await esbuild.context({\n    entryPoints: ['src/cliMain.ts'],\n    bundle: true,\n    outfile: 'cli/dist/index.js',\n    platform: 'node',\n    format: 'cjs',\n    target: 'node18',\n    sourcemap: !production,\n    minify: production,\n  });\n  return ctx;\n}"
+        },
+        {
+          "kind": "tip",
+          "text": "extension 的 build 把 `vscode` 設成 external(執行期由 VS Code 提供);CLI 的 build 刻意不設。只要有人不小心讓 CLI 間接 import 到 `vscode`,**build 就會直接失敗**——而不是等使用者第一次跑 `npx` 時才炸掉。`src/cli.build.test.ts` 也守著這條線。"
+        }
+      ],
+      "anchor": "export async function run(argv: string[]): Promise<number> {\n  const options = parseArgs(argv);\n  if (options.paths.length === 0) {\n    printHelp();\n    return 2;\n  }\n\n  const results: WalkCheckResult[] = [];\n  for (const walkPath of options.paths) {\n    let repoRoot: string;\n    try {\n      repoRoot = options.root ?? findRepoRoot(walkPath);\n    } catch (err) {\n      if (err instanceof SelfCheckError) {\n        process.stderr.write(`Tool error: ${err.message}\\n`);\n        return 2;\n      }\n      throw err;\n    }\n\n    try {\n      results.push(await checkWalk(walkPath, repoRoot));\n    } catch (err) {\n      if (err instanceof SelfCheckError) {\n        process.stderr.write(`Tool error: ${err.message}\\n`);\n        return 2;\n      }\n      throw err;\n    }\n  }\n\n  if (options.json) {\n    process.stdout.write(`${JSON.stringify(results, null, 2)}\\n`);\n  } else {\n    results.forEach((result, i) => {\n      if (i > 0) process.stdout.write('\\n');\n      printReport(result);\n    });\n  }\n\n  return results.some((r) => fails(r, options.strict)) ? 1 : 0;\n}"
+    },
+    {
+      "title": "第 36 步:另外兩個入口——Problems 面板與 MCP 工具",
+      "file": "src/selfCheckCommand.ts",
+      "startLine": 82,
+      "endLine": 108,
+      "narration": "編輯器指令「CodeWalk: 自檢導讀」決定**檢查哪一份**的順序是:目前編輯器開著的 `.codewalk.json` → 面板正在播放的導讀 → 都沒有就跳 QuickPick 讓讀者選。判定本身一行都沒寫,直接交給 `checkWalk()`。\n\n結果放進 **Problems 面板**,`Finding.severity` 一對一轉成 `DiagnosticSeverity`,不重新判斷一次。有一個刻意接受的限制:目前沒有能回報位置的 JSON parser,所以所有診斷都掛在導讀檔第 1 行,靠訊息裡的 `steps[3]` 這類路徑讓人找到是哪一段。精確定位列在 `docs/future-work.md`,屬於後續工作,不是遺漏。\n\n第三個入口是第 31 步那個 MCP server 新增的 `codewalk_check_walk` 工具(見下方 snippet):路徑先經過 `resolveInWorkspace()` 擋掉逸出 workspace 的路徑,再呼叫同一個 `checkWalk()`。回傳形狀刻意跟 CLI 的 `--json` 一樣,而 `SelfCheckError` 轉成 `toolError: true`——還是同一套「工具錯誤 vs. 導讀問題」的區分。\n\n到這裡,agent 跟面板之間的關係完整了:**產完自檢 → 用 URI 開面板 → 用 MCP 查讀者讀到哪 → 讀者框選文字反問回來**。整份導讀從一份 JSON 合約出發,最後落在讀者與 agent 共用同一份閱讀脈絡。走完了,按下方按鈕進 quiz 驗收一下。",
+      "terms": [],
+      "items": [
+        {
+          "kind": "snippet",
+          "label": "codewalk_check_walk:同一個核心,包成 MCP 的回傳格式",
+          "file": "src/mcpServer.ts",
+          "startLine": 78,
+          "endLine": 104,
+          "anchor": "  server.registerTool(\n    'codewalk_check_walk',\n    {\n      title: 'CodeWalk check walk',\n      description:\n        '對指定的導讀執行 walk-selfcheck(唯讀,只報告不修復——不會修改導讀檔或任何被引用的程式碼)。' +\n        '回傳結構與命令列 `--json` 輸出完全相同(單一物件包在陣列中),不需要為兩個來源各寫一套解析。',\n      inputSchema: { walk: z.string().describe('導讀檔的 workspace 相對路徑') },\n    },\n    async ({ walk }) => {\n      const absPath = resolveInWorkspace(workspaceRoot, walk);\n      if (absPath === null || !existsSync(absPath)) {\n        return {\n          content: [\n            { type: 'text', text: JSON.stringify({ toolError: true, message: `Walk not found: ${walk}` }) },\n          ],\n        };\n      }\n      try {\n        const result = await checkWalk(absPath, workspaceRoot);\n        return { content: [{ type: 'text', text: JSON.stringify([result]) }] };\n      } catch (err) {\n        const message = err instanceof SelfCheckError ? err.message : String(err);\n        return { content: [{ type: 'text', text: JSON.stringify({ toolError: true, message }) }] };\n      }\n    },\n  );"
+        }
+      ],
+      "anchor": "  return vscode.commands.registerCommand('codewalk.selfCheckWalk', async () => {\n    const root = getWorkspaceRoot();\n    if (!root) {\n      void vscode.window.showInformationMessage(t('host.noWorkspace'));\n      return;\n    }\n\n    const target = determineSelfCheckTarget(\n      vscode.window.activeTextEditor?.document.uri.fsPath,\n      provider.getCurrentWalkPath(),\n    );\n    const walkPath = target.kind === 'needsSelection' ? await pickWalkPath(root) : target.path;\n    if (!walkPath) return;\n\n    let result: WalkCheckResult;\n    try {\n      result = await checkWalk(walkPath, root);\n    } catch (err) {\n      const message = err instanceof SelfCheckError ? err.message : String(err);\n      void vscode.window.showErrorMessage(t('selfCheck.toolError', { message }));\n      return;\n    }\n\n    diagnostics.clear();\n    diagnostics.set(vscode.Uri.file(walkPath), result.findings.map(toDiagnostic));\n    showSummary(result);\n  });"
     }
   ],
   "quiz": [
@@ -975,6 +1074,38 @@
         "錯:activationEvents 是每個 extension 依自己用到的功能各自宣告,不存在「強制規定」。",
         "錯:少了它不是變慢,是這個啟動路徑根本不會被觸發——這是功能性的差異,不是效能問題。",
         "錯:views/commands 推論出的是 onView:/onCommand: 事件,涵蓋不到 URI 這個完全獨立的啟動路徑。"
+      ]
+    },
+    {
+      "question": "自檢的 CLI 用退出碼 1 和 2 區分兩種失敗。為什麼要這樣區分,而不是統一回傳非零?",
+      "options": [
+        "1 代表導讀有問題、2 代表工具本身沒跑成——混在一起的話,agent 被指到錯的路徑時會誤以為導讀壞了,跑去修一份根本沒被檢查過的檔案",
+        "1 代表 warning、2 代表 error,讓 agent 依嚴重度決定要不要修",
+        "1 給人看、2 給 agent 看,兩種使用者需要不同的輸出格式",
+        "只是沿用 Unix 慣例,實際上 agent 不會讀退出碼,只會解析輸出文字"
+      ],
+      "correctIndex": 0,
+      "optionExplanations": [
+        "對:`checkWalk()` 只在讀不到檔案時 throw `SelfCheckError`,導讀內的問題(包括 JSON 語法錯、schema 不合法)都以 `Finding` 回傳。CLI 把這個區分延伸到退出碼,agent 才知道該修導讀,還是該檢查自己的呼叫方式。",
+        "錯:warning 預設不影響退出碼,只有加 `--strict` 才會讓 warning 也回傳 1;2 跟嚴重度無關,代表的是工具沒跑成。",
+        "錯:輸出格式由 `--json` 決定,跟退出碼無關。",
+        "錯:退出碼正是給 agent 與腳本分支用的,文字輸出反而不是穩定合約(連 `message` 都明說不是合約,要依 `code` 分支)。"
+      ]
+    },
+    {
+      "question": "自檢的錨點層為什麼直接呼叫播放器用的 `checkAnchorAgainstLines()`,而不是另外寫一套比較嚴格的檢查?",
+      "options": [
+        "因為 schema 已經保證 anchor 一定正確,自檢只是走個形式",
+        "確保自檢與播放器對「什麼算 stale」的判斷永遠一致——自檢說沒問題、播放卻判 stale 的話,作者會不知道該信誰",
+        "因為 CLI 不能 import `src/` 底下的任何檔案,只能用 shared 的函式",
+        "效能考量:另寫一套會讓每個檔案被讀兩次"
+      ],
+      "correctIndex": 1,
+      "optionExplanations": [
+        "錯:schema 從不打開被引用的檔案,完全驗不到 anchor 是否對得上程式碼。",
+        "對:自檢的價值在於提前看到讀者播放時會看到的問題;判定邏輯只要分岔,兩邊的結論就可能互相矛盾。共用同一個函式,就從根本排除這種分歧。",
+        "錯:CLI 本來就 import `src/selfCheck/` 與 `src/anchorCheck.ts`,它唯一不能碰的是 `vscode` 模組。",
+        "錯:每一層都有自己的檔案快取,讀檔次數不是這個決定的理由。"
       ]
     }
   ]
