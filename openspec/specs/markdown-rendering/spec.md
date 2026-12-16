@@ -129,5 +129,5 @@
 #### Scenario: 隨主題切換更新
 
 - **GIVEN** CodeWalk 面板已開啟並顯示含行內程式碼的 step
-- **WHEN** 讀者在 VS Code 切換淺色/深色主題
+- **WHEN** 讀者在編輯器切換淺色/深色主題(VS Code 版為佈景主題,JetBrains 版為 IDE 主題)
 - **THEN** 行內程式碼的底色與文字色一併更新為新主題的配色,不需重新載入面板

@@ -79,7 +79,7 @@
 
 ## 7. CI 與交付文件
 
-- [ ] 7.1(AFK)新增 repo 的第一支 workflow `.github/workflows/ci.yml`(design.md 決策 9),包含 `node` 與 `jetbrains` 兩個 job,`verifyPlugin` 對 2024.2 與最新正式版檢查。**驗證**:在本機用 `act`,或推上分支後由使用者確認兩個 job 都綠。push 由使用者執行。
+- [x] 7.1(AFK)新增 repo 的第一支 workflow `.github/workflows/ci.yml`(design.md 決策 9),包含 `node` 與 `jetbrains` 兩個 job,`verifyPlugin` 對 2024.2 與最新正式版檢查。**驗證**:在本機用 `act`,或推上分支後由使用者確認兩個 job 都綠。push 由使用者執行。
 - [x] 7.2(HITL)README(中英兩份)新增 JetBrains 版的安裝段落(從磁碟安裝 zip、支援的 IDE 與版本),以及開發段落(需要 JDK 17+ 和 pnpm、`./gradlew runIde`)。**驗證**:由使用者確認文案;照 README 從零執行一次,能建出 zip。
 
 ## 8. 驗證通過
