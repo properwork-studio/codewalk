@@ -86,7 +86,8 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
                 try {
                     when (message) {
                         is WebviewToHostMessage -> handle(message)
-                                }
+                        ThemeRefresh -> sendTheme()
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
