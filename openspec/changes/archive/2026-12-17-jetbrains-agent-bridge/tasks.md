@@ -155,7 +155,7 @@
     - URI:所有 scenario 已在 5.4 實測通過。
     - VS Code 沒有退化:新 VSIX 下 MCP 查詢(initialize → `codewalk_current_step`)回傳正確步驟;`code --open-url "vscode://…/open?walk=…&step=4"` 開到第 5 步。
     - **PyCharm 未測**(本機未安裝，使用者決定跳過)。本 change 沒有 IDE 專屬的程式碼，風險低;之後有裝再補跑。
-- [ ] 6.2(AFK)`pnpm format` 與 `pnpm relocate-anchors` 都沒有差異。CI(含 `verifyPlugin`)全綠。
+- [x] 6.2(AFK)`pnpm format` 與 `pnpm relocate-anchors` 都沒有差異。CI(含 `verifyPlugin`)全綠。
 
 ## Workflow follow-up
 

@@ -1,6 +1,6 @@
 # agent-bridge
 
-**狀態**:開發中|**負責介面**:走讀畫面的「問 AI」入口、URI handler(`vscode://properworkstudio.codewalk-reader/open`)、本機 MCP server(`src/mcpServer.ts`)
+**狀態**:開發中|**負責介面**:走讀畫面的「問 AI」入口、URI handler(`vscode://properworkstudio.codewalk-reader/open`;JetBrains 版入口見 [jetbrains-plugin](./jetbrains-plugin.md))、本機 MCP server(`src/mcpServer.ts`;JetBrains 版 `jetbrains/…/mcp/`)
 
 ## 用途
 
@@ -14,9 +14,9 @@
 - 提問行號採錨驗證後的有效位置;失準步驟在提問中明確標示程式碼已改動 → [spec](../../openspec/specs/ask-agent/spec.md)
 - 填入 Chat 後不自動送出;Chat 不可用時退回剪貼簿並明確告知 → [spec](../../openspec/specs/ask-agent/spec.md)
 - 提問骨架隨介面語言,引用自導讀的內容保持原語言;Quiz 相關畫面不提供此入口 → [spec](../../openspec/specs/ask-agent/spec.md)
-- URI handler:外部程序以單一 URI 開啟面板、載入指定導讀並可跳到指定步驟(0-based);面板尚未建立時請求不遺失 → [spec](../../openspec/specs/agent-bridge/spec.md)
+- URI handler:外部程序以單一 URI 開啟面板、載入指定導讀並可跳到指定步驟(0-based);面板尚未建立時請求不遺失;不認得的參數(如 JetBrains 版的 `project`)一律忽略 → [spec](../../openspec/specs/agent-bridge/spec.md)
 - MCP 唯讀查詢:`codewalk_current_step`(讀者目前的導讀、步驟、檔案位置與錨狀態)、`codewalk_list_walks`(workspace 可播放導讀清單)→ [spec](../../openspec/specs/agent-bridge/spec.md)
-- MCP server 隨 extension 啟動;沒有 workspace 時不提供,同一 workspace 多視窗時只有一個對外服務並告知讀者;啟動失敗不影響面板播放 → [spec](../../openspec/specs/agent-bridge/spec.md)
+- MCP server 隨 extension 啟動;沒有 workspace 時不提供,同一 workspace 多視窗時只有一個對外服務並告知讀者,VS Code 與 JetBrains IDE 同開同一 repo 也適用(共用探索檔,先到先服務);啟動失敗不影響面板播放 → [spec](../../openspec/specs/agent-bridge/spec.md)
 - 同一個 MCP server 另提供 `codewalk_check_walk` 自檢工具,行為歸 [walk-selfcheck](./walk-selfcheck.md) 模組
 
 ## 主要流程
@@ -37,7 +37,7 @@
 |---|---|---|
 | 問 AI 入口、Chat/剪貼簿出口、框選入口 | —(手動 checklist:`openspec/changes/archive/2026-08-15-add-ask-agent-from-panel/tasks.md`) | ❌ 無 |
 | 提問組裝(指標、有效行號、失準標示、雙語骨架) | `src/askAgentPrompt.test.ts`(單元) | ⚠️ 部分 |
-| URI handler 參數解析 | `src/uriHandler.test.ts`(單元) | ⚠️ 部分 |
+| URI handler 參數解析 | `src/uriHandler.test.ts`(單元)+ `tests/conformance/open-uri/`(兩版共用) | ⚠️ 部分 |
 | MCP 查詢(目前步驟快照、導讀清單、探索檔、路徑解析) | `src/currentStepSnapshot.test.ts`、`src/agentWalkList.test.ts`、`src/mcpDiscovery.test.ts`、`src/workspacePath.test.ts`(單元);整合走 MCP Inspector 手動驗證(`openspec/changes/archive/2026-08-17-add-mcp-bridge/tasks.md`) | ⚠️ 部分 |
 
 ## 已知限制與技術債
@@ -50,3 +50,4 @@
 
 - 2026-08-15 `add-ask-agent-from-panel` 新增 `ask-agent` capability:走讀畫面常駐「問 AI」入口與框選就近入口,送進 Chat(`workbench.action.chat.open`,只填不送)或複製提問兩個等價出口;提問由 host 端組裝,只帶指標不帶 narration 全文,行號經錨驗證換算,失準步驟明確標示;Chat 不可用時退回剪貼簿並告知;Quiz 畫面不提供入口。同批修改 `walk-player` 步驟導覽的修飾鍵處理
 - 2026-08-17 `add-mcp-bridge` 新增 `agent-bridge` capability:URI handler 讓 agent 開啟指定導讀與步驟(面板未建立時請求不遺失);本機 MCP server 提供唯讀工具 `codewalk_current_step`、`codewalk_list_walks`,隨 extension 啟動、無 workspace 不啟動、多視窗互斥,啟動失敗不影響播放;不做 push 與寫入類工具
+- 2026-12-17 `jetbrains-agent-bridge` 規格改為編輯器中立(URI 與查詢介面兩版共用語意);URI 忽略本編輯器不用的參數;多視窗互斥擴及 VS Code 與 JetBrains IDE 跨編輯器同開,路徑結尾分隔符不影響判定;VS Code 端順帶收緊:拒絕非 localhost `Origin`、刪探索檔前比對 pid

@@ -7,7 +7,7 @@
 | 模組 | 狀態 | 一句話 | E2E 覆蓋 | 最後更新 |
 |---|---|---|---|---|
 | [walk-player](./walk-player.md) | 開發中 | 側邊面板播放 `.codewalk/` 導讀 JSON,帶讀者逐步走 code(含介面雙語) | 無(手動 checklist) | 2026-12-17 |
-| [agent-bridge](./agent-bridge.md) | 開發中 | 讀者一鍵把步驟脈絡交給 AI;agent 以 URI 開面板、以 MCP 查詢閱讀狀態 | 無(單元測試 + 手動 checklist) | 2026-08-17 |
+| [agent-bridge](./agent-bridge.md) | 開發中 | 讀者一鍵把步驟脈絡交給 AI;agent 以 URI 開面板、以 MCP 查詢閱讀狀態(VS Code 與 JetBrains 兩版) | 無(單元測試 + 一致性 fixture + 手動 checklist) | 2026-12-17 |
 | [walk-selfcheck](./walk-selfcheck.md) | 開發中 | 導讀交件前的自檢:CLI、編輯器指令、MCP 工具三個入口共用同一套判定 | 無(單元測試 + 一致性 fixture + 手動 checklist) | 2026-12-17 |
 | [jetbrains-plugin](./jetbrains-plugin.md) | 開發中 | JetBrains IDE(IDEA、PyCharm 等 2024.2+)版播放器:Kotlin host + 共用 webview | 無(一致性 fixture + 單元測試 + 手動 checklist) | 2026-12-17 |
 
