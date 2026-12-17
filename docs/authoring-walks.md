@@ -245,6 +245,22 @@ code --open-url "vscode://properworkstudio.codewalk-reader/open?walk=<the path y
 ```
 
 On Cursor, swap both halves: `cursor --open-url` and a `cursor://` scheme.
+
+If the reader uses a JetBrains IDE (IntelliJ IDEA, PyCharm, …), ask the IDE's
+built-in server instead:
+
+```bash
+curl -s "http://127.0.0.1:63342/api/codewalk/open?walk=<the path you just wrote>&project=<absolute repo root>"
+```
+
+It prints `ok` when the walk opened, or the reason it didn't. `project` is
+optional; it picks the right window when several projects are open.
+
+To tell which editor the reader uses: `TERM_PROGRAM=vscode` means a VS Code (or
+Cursor) terminal; `TERMINAL_EMULATOR=JetBrains-JediTerm` means a JetBrains one.
+If neither is set, try the `curl` first — it fails immediately when no JetBrains
+IDE is running — and fall back to `code --open-url`.
+
 Append `&step=<0-based index>` to land on a specific step instead of the first.
 `walk` is repo-relative, so it is the same path you just wrote.
 
@@ -263,8 +279,24 @@ code --open-url "vscode://properworkstudio.codewalk-reader/open?walk=.codewalk/2
 
 On Cursor, swap both halves: `cursor --open-url` and a `cursor://` scheme. If the
 `code` CLI isn't on your PATH, `open` (macOS) and `xdg-open` (Linux) hand the URL
-to your editor just as well. Append `&step=<0-based index>` to land on a specific
-step. The panel opens even when it has never been opened this session.
+to your editor just as well.
+
+In a JetBrains IDE, the IDE's built-in server takes the same parameters:
+
+```bash
+curl "http://127.0.0.1:63342/api/codewalk/open?walk=.codewalk/2026-01-30-auth-flow.codewalk.json"
+```
+
+Add `&project=<absolute repo root>` when several projects are open. Without it,
+CodeWalk picks the open project that contains the walk, preferring the one you
+used most recently. If the JetBrains Toolbox App is installed,
+`open "jetbrains://idea/codewalk/open?walk=…"` works too. Without Toolbox, on macOS,
+`open -a "IntelliJ IDEA" "jetbrains://idea/codewalk/open?walk=…"` works (use your
+IDE's app name). If several JetBrains IDEs are running at once, only the first
+one listens on 63342; the next ones use 63343, 63344, and so on.
+
+Append `&step=<0-based index>` to land on a specific step. The panel opens even
+when it has never been opened this session.
 
 If the file doesn't match the schema, the panel shows exactly what's wrong, keyed
 by JSON path (for example `steps[2].narration must be a non-empty string`) —

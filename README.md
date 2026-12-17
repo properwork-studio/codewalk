@@ -24,7 +24,7 @@ Useful for onboarding, picking up an unfamiliar module, sanity-checking a pile o
 
 Search for `CodeWalk` in the VS Code Extensions panel. After installing, a path icon appears in the Activity Bar.
 
-**Using a JetBrains IDE?** IntelliJ IDEA, PyCharm and other JetBrains IDEs 2024.2 or later are supported too. For now it ships as a zip while the Marketplace review is pending: open Settings → Plugins → ⚙️ → **Install Plugin from Disk…**, pick `codewalk-<version>.zip`, and restart the IDE — a `CodeWalk` tool window appears on the right. Once it is on the Marketplace, existing installs pick up updates automatically. Reading progress is remembered there too, and the **Self-check this walk** action (Find Action) lists a walk's problems in a `CodeWalk Self-Check` tool window at the bottom. Sending a selection to an editor chat, opening walks by URI, and the MCP server are VS Code-only for now — in JetBrains IDEs, sending a selection copies it to the clipboard.
+**Using a JetBrains IDE?** IntelliJ IDEA, PyCharm and other JetBrains IDEs 2024.2 or later are supported too. For now it ships as a zip while the Marketplace review is pending: open Settings → Plugins → ⚙️ → **Install Plugin from Disk…**, pick `codewalk-<version>.zip`, and restart the IDE — a `CodeWalk` tool window appears on the right. Once it is on the Marketplace, existing installs pick up updates automatically. Reading progress is remembered there too, and the **Self-check this walk** action (Find Action) lists a walk's problems in a `CodeWalk Self-Check` tool window at the bottom. The read-only MCP server works there too (see [Working with agents](#working-with-agents)). Walks can be opened from a terminal there too (see [Working with agents](#working-with-agents)). Sending a selection to an editor chat is VS Code-only for now — in JetBrains IDEs, it copies the selection to the clipboard.
 
 **2. Prepare a walk**
 
@@ -72,14 +72,23 @@ code --open-url "vscode://properworkstudio.codewalk-reader/open?walk=.codewalk/2
 
 `walk` is repo-relative; `step` is an optional 0-based index. On Cursor, swap both halves: `cursor --open-url` and a `cursor://` scheme. The panel opens even if it hasn't been opened yet this session.
 
-**Let an agent see where you are.** With a workspace open, CodeWalk runs a local read-only MCP server and records its port in `{tmpdir}/codewalk-mcp/{first 16 hex chars of sha256(workspace path)}.json`. Point an agent at that port and it gets two tools:
+In a JetBrains IDE, the IDE's built-in server takes the same parameters, plus an optional `project` (absolute repo root) for when several projects are open:
+
+```bash
+curl "http://127.0.0.1:63342/api/codewalk/open?walk=.codewalk/2026-01-30-auth-flow.codewalk.json&step=3"
+```
+
+It prints `ok`, or the reason the walk didn't open. With the JetBrains Toolbox App installed, `jetbrains://idea/codewalk/open?…` works too. If several JetBrains IDEs are running at once, only the first listens on 63342; the rest use 63343 and up. See [Authoring walks](docs/authoring-walks.md#once-its-generated) for details.
+
+**Let an agent see where you are.** With a workspace open, CodeWalk runs a local read-only MCP server (Streamable HTTP on `127.0.0.1`) and records its port in `{tmpdir}/codewalk-mcp/{first 16 hex chars of sha256(workspace path)}.json` as `{"port": …, "pid": …}`. The workspace path is hashed without a trailing separator; on Windows it uses backslashes and a lowercase drive letter (`c:\repo`). VS Code and JetBrains IDEs write the same file in the same place, so an agent needs one setup for both. Point an agent at that port and it gets three tools:
 
 | Tool | Returns |
 | --- | --- |
 | `codewalk_current_step` | The walk you're on, the step's index and title, its `file` and effective line range, and whether the anchor still matches |
 | `codewalk_list_walks` | Every playable walk in the workspace, with paths and titles |
+| `codewalk_check_walk` | Self-check results for one walk (`walk`: repo-relative path), in the same shape as the CLI's `--json` output |
 
-Both are read-only — an agent can see your position, not move it. If the same workspace is open in two windows, only one of them serves; the other says so rather than silently taking over.
+All three are read-only — an agent can see your position, not move it. If the same workspace is open in two windows, only one of them serves; the other says so rather than silently taking over. This also holds across editors: when the same repo is open in both VS Code and a JetBrains IDE, whichever started first serves, and the agent sees that editor's reading position.
 
 ## Using it for code review
 

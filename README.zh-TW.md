@@ -24,7 +24,7 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 
 在 VS Code 的 Extensions 面板搜尋 `CodeWalk`。裝完左側活動列會多一個路徑圖示。
 
-**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。閱讀進度一樣會記住；用 Find Action 執行 **自檢這份導讀**，問題會列在底部的 `CodeWalk Self-Check` 工具視窗。把選取內容送到編輯器的 chat、用 URI 開啟導讀、MCP server 目前只有 VS Code 版支援——在 JetBrains IDE 裡送出選取內容會改為複製到剪貼簿。
+**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。閱讀進度一樣會記住；用 Find Action 執行 **自檢這份導讀**，問題會列在底部的 `CodeWalk Self-Check` 工具視窗。唯讀的 MCP server 在 JetBrains IDE 一樣可用（見[「跟 agent 一起用」](#跟-agent-一起用)）。在終端機開啟導讀一樣可以（見[「跟 agent 一起用」](#跟-agent-一起用)）。把選取內容送到編輯器的 chat 目前只有 VS Code 版支援——在 JetBrains IDE 裡會改為複製到剪貼簿。
 
 **2. 準備一份導讀**
 
@@ -72,14 +72,23 @@ code --open-url "vscode://properworkstudio.codewalk-reader/open?walk=.codewalk/2
 
 `walk` 是 repo 相對路徑，`step` 選填、0-based。Cursor 的話兩邊都要換：指令用 `cursor --open-url`、scheme 用 `cursor://`。這個 session 從沒開過面板也沒關係，面板會自己被叫起來。
 
-**讓 agent 看得到你讀到哪。** 有開啟 workspace 時，CodeWalk 會起一個唯讀的本機 MCP server，並把 port 記在 `{tmpdir}/codewalk-mcp/{workspace 路徑的 sha256 前 16 碼}.json`。讓 agent 連上那個 port，就有兩個工具可用：
+JetBrains IDE 則由 IDE 的內建 server 接收同樣的參數，另外可以選填 `project`（repo 根目錄的絕對路徑），同時開著好幾個專案時用來指定視窗：
+
+```bash
+curl "http://127.0.0.1:63342/api/codewalk/open?walk=.codewalk/2026-01-30-auth-flow.codewalk.json&step=3"
+```
+
+成功會印出 `ok`，失敗則印出原因。有裝 JetBrains Toolbox App 的話，`jetbrains://idea/codewalk/open?…` 也行。同時執行好幾個 JetBrains IDE 時，只有第一個會在 63342 監聽，後面的用 63343 以上。細節見[撰寫導讀](docs/authoring-walks.zh-TW.md#產生之後)。
+
+**讓 agent 看得到你讀到哪。** 有開啟 workspace 時，CodeWalk 會起一個唯讀的本機 MCP server（`127.0.0.1` 上的 Streamable HTTP），並把 port 以 `{"port": …, "pid": …}` 記在 `{tmpdir}/codewalk-mcp/{workspace 路徑的 sha256 前 16 碼}.json`。算 hash 前，workspace 路徑會去掉結尾的分隔符；Windows 上一律用反斜線、磁碟代號小寫（`c:\repo`）。VS Code 和 JetBrains IDE 會在同一個位置寫同一份檔案，agent 只要設定一次就兩邊通用。讓 agent 連上那個 port，就有三個工具可用：
 
 | 工具                    | 回傳                                                                     |
 | ----------------------- | ------------------------------------------------------------------------ |
 | `codewalk_current_step` | 你正在看哪份導讀、第幾步與該步標題、對應的 `file` 與有效行號範圍、以及 anchor 是否仍相符 |
 | `codewalk_list_walks`   | 這個 workspace 底下所有可播放的導讀，含路徑與標題                        |
+| `codewalk_check_walk`   | 對指定導讀（`walk`：repo 相對路徑）執行自檢，回傳形狀與命令列 `--json` 相同 |
 
-兩個都是唯讀的——agent 看得到你的位置，但動不了它。同一個 workspace 被兩個視窗開著時，只有其中一個會提供服務，另一個會明講，而不是默默把它蓋掉。
+三個都是唯讀的——agent 看得到你的位置，但動不了它。同一個 workspace 被兩個視窗開著時，只有其中一個會提供服務，另一個會明講，而不是默默把它蓋掉。跨編輯器也一樣：同一個 repo 同時在 VS Code 和 JetBrains IDE 開著時，先啟動的那邊提供服務，agent 看到的是那個編輯器裡的閱讀位置。
 
 ## 用在 code review
 

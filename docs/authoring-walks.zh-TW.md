@@ -219,9 +219,23 @@ npx @properworkstudio/codewalk-check .codewalk/<你剛寫出的檔案>
 code --open-url "vscode://properworkstudio.codewalk-reader/open?walk=<你剛寫出的路徑>"
 ```
 
-Cursor 的話兩邊都要換：指令用 `cursor --open-url`，scheme 用 `cursor://`。想直接
-停在特定步驟就補上 `&step=<0-based 索引>`。`walk` 是 repo 相對路徑，就是你剛寫出
-的那個路徑。
+Cursor 的話兩邊都要換：指令用 `cursor --open-url`，scheme 用 `cursor://`。
+
+讀者用的是 JetBrains IDE（IntelliJ IDEA、PyCharm…）的話，改呼叫 IDE 的內建 server：
+
+```bash
+curl -s "http://127.0.0.1:63342/api/codewalk/open?walk=<你剛寫出的路徑>&project=<repo 根目錄的絕對路徑>"
+```
+
+開成功會印出 `ok`，失敗則印出原因。`project` 可以不帶；同時開著好幾個專案時，
+它用來指定要開在哪個視窗。
+
+判斷讀者用哪個編輯器：`TERM_PROGRAM=vscode` 表示在 VS Code（或 Cursor）的終端機；
+`TERMINAL_EMULATOR=JetBrains-JediTerm` 表示在 JetBrains 的終端機。兩個都沒有時，
+先試 `curl`（沒有 JetBrains IDE 在執行時會立刻失敗），失敗再改用 `code --open-url`。
+
+想直接停在特定步驟就補上 `&step=<0-based 索引>`。`walk` 是 repo 相對路徑，就是你
+剛寫出的那個路徑。
 
 指令不存在或執行失敗時，把它印出來讓讀者自己跑，然後繼續往下走。開面板只是順手
 的便利——它不是產生導讀的一部分，這裡失敗不代表導讀有問題。
@@ -236,9 +250,23 @@ code --open-url "vscode://properworkstudio.codewalk-reader/open?walk=.codewalk/2
 ```
 
 Cursor 的話兩邊都要換：指令用 `cursor --open-url`，scheme 用 `cursor://`。`code`
-不在 PATH 上時，`open`（macOS）與 `xdg-open`（Linux）一樣能把網址交給編輯器。補上
-`&step=<0-based 索引>` 可以直接停在指定步驟。這個 session 從沒開過面板也沒關係，
-面板會自己被叫起來。
+不在 PATH 上時，`open`（macOS）與 `xdg-open`（Linux）一樣能把網址交給編輯器。
+
+JetBrains IDE 則由 IDE 的內建 server 接收同樣的參數：
+
+```bash
+curl "http://127.0.0.1:63342/api/codewalk/open?walk=.codewalk/2026-01-30-auth-flow.codewalk.json"
+```
+
+同時開著好幾個專案時，補上 `&project=<repo 根目錄的絕對路徑>`。不帶的話，CodeWalk
+會在已開啟的專案中找有這份導讀的那個，好幾個都有時選你最近用過的。有裝 JetBrains
+Toolbox App 的話，`open "jetbrains://idea/codewalk/open?walk=…"` 也行。沒裝 Toolbox
+的 macOS 可以用 `open -a "IntelliJ IDEA" "jetbrains://idea/codewalk/open?walk=…"`
+（換成你的 IDE 的 app 名稱）。同時執行好幾個 JetBrains IDE 時，只有第一個會在 63342
+監聽，後面的依序用 63343、63344。
+
+補上 `&step=<0-based 索引>` 可以直接停在指定步驟。這個 session 從沒開過面板也沒
+關係，面板會自己被叫起來。
 
 如果檔案不符合 schema，面板會顯示確切的問題並附上 JSON 路徑（例如
 `steps[2].narration must be a non-empty string`）——把那段貼回去請 AI 修就好。
