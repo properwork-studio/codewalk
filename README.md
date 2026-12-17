@@ -84,7 +84,8 @@ For an AI extension that has its own panel, find the command that opens it in **
 In a JetBrains IDE, set the send target in **Settings → Tools → CodeWalk**; it applies to every project window. The default is the clipboard, and the first time you use it CodeWalk shows a one-time notification linking to that page. The other choices:
 
 - **Terminal**: types the prompt into the selected Terminal tab. In the classic terminal, a multi-line prompt is pasted as one block if the program there accepts bracketed paste (zsh, bash 5.1+, fish, most AI CLIs). If the program doesn't, nothing is typed and the prompt is copied instead. In the newer terminal of 2025.x, line breaks become spaces, as in VS Code. Pasting into the classic terminal goes through the clipboard, so it replaces what you had copied.
-- **An action**: copies the prompt, then runs an IDE action — such as the one that opens your AI plugin's chat — so you can paste. Enter its action ID under **Custom action ID**; the button uses the action's own name. A missing or disabled action falls back to the clipboard with the reason shown.
+- **An AI plugin**: GitHub Copilot, Claude Code, JetBrains AI Assistant and Junie appear in the list when installed. CodeWalk copies the prompt and opens that plugin's chat (Claude Code: starts `claude` in the terminal) so you can paste.
+- **An action**: copies the prompt, then runs any other IDE action so you can paste. Enter its action ID under **Custom action ID**; the button uses the action's own name. A missing or disabled action falls back to the clipboard with the reason shown.
 
 **Open a walk by URI.** Whatever produced a walk can open it for you:
 

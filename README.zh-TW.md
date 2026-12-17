@@ -84,7 +84,8 @@ AI 擴充套件有自己的面板時，到「喜好設定：開啟鍵盤快速�
 JetBrains IDE 的送出目標在 **Settings → Tools → CodeWalk** 設定，所有專案視窗共用。預設是剪貼簿，第一次使用時會跳出一則通知，附上這個設定頁的連結，只提醒一次。其他選項：
 
 - **終端機**：把提問打進目前選取的 Terminal 分頁。在 classic terminal 裡，如果分頁中的程式接受 bracketed paste（zsh、bash 5.1 以上、fish 和多數 AI CLI），多行提問會整段貼進去；不接受的話什麼都不打，改為複製到剪貼簿。2025.x 的新版終端機則和 VS Code 一樣，換行會變成空白。貼進 classic terminal 要經過剪貼簿，所以會蓋掉你原本複製的內容。
-- **IDE action**：先複製提問，再執行一個 IDE action（例如開啟 AI 外掛對話視窗的那個），讓你貼上。在 **自訂 action ID** 填入 action ID，按鈕會顯示該 action 自己的名稱。action 不存在或無法執行時退回剪貼簿，並說明原因。
+- **AI 外掛**：裝了 GitHub Copilot、Claude Code、JetBrains AI Assistant 或 Junie 時會出現在清單裡。選了之後先複製提問，再開啟該外掛的對話視窗（Claude Code 是在終端機啟動 `claude`），讓你貼上。
+- **IDE action**：先複製提問，再執行其他任一個 IDE action，讓你貼上。在 **自訂 action ID** 填入 action ID，按鈕會顯示該 action 自己的名稱。action 不存在或無法執行時退回剪貼簿，並說明原因。
 
 **用 URI 直接開啟導讀。** 產生導讀的那一方可以順手幫你開起來：
 

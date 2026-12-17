@@ -10,6 +10,7 @@
 | VS Code Marketplace | 0.3.0 | [properworkstudio.codewalk-reader](https://marketplace.visualstudio.com/items?itemName=properworkstudio.codewalk-reader) |
 | Open VSX(Cursor) | 0.3.0 | [properworkstudio/codewalk-reader](https://open-vsx.org/extension/properworkstudio/codewalk-reader) |
 | GitHub | tag `v0.3.0` | [properwork-studio/codewalk](https://github.com/properwork-studio/codewalk) |
+| JetBrains Marketplace | 尚未發布(0.1.0 待送審) | plugin ID `com.properworkstudio.codewalk`(見下方「JetBrains 版」) |
 | npm(`codewalk-check` CLI) | 尚未發布 | [@properworkstudio/codewalk-check](https://www.npmjs.com/package/@properworkstudio/codewalk-check)(`add-walk-selfcheck`,`cli/package.json` 已備妥,待註冊 `@properworkstudio` scope 後首次發佈) |
 
 安裝:`code --install-extension properworkstudio.codewalk-reader`
@@ -41,6 +42,47 @@ node cli/dist/index.js .codewalk/*.codewalk.json
 # 4. 發佈
 cd cli && npm publish
 ```
+
+## 第四條管道:JetBrains 版(zip + Marketplace)
+
+`jetbrains/` 的 plugin **版本號獨立**(`jetbrains/gradle.properties` 的 `pluginVersion`),不跟 VS Code 版綁在一起。發佈路徑已定案:先發 zip,同時送 Marketplace 審核,通過後改由 Marketplace 發佈(`openspec/decisions.md`「JetBrains 版」)。
+
+**plugin ID `com.properworkstudio.codewalk` 永久不可改**——從磁碟安裝 zip 的使用者靠它接上 Marketplace 的更新。
+
+**版號連動規則**:
+
+- 只改 `jetbrains/` 的 Kotlin → 只升 `pluginVersion`
+- 改了 `ui/`(webview 兩版共用)→ 兩邊各自升版、各自發佈,不然其中一邊的使用者拿不到
+- `.codewalk.json` 格式合約變動 → extension、CLI、JetBrains 版都要升
+
+**首次發佈前置作業(HITL,只需做一次)**:
+
+1. 到 [JetBrains Marketplace](https://plugins.jetbrains.com/) 用 JetBrains Account 登入,建立 vendor `Properwork Studio`(email 與 `plugin.xml` 的 `<vendor>` 一致)
+2. 依下方「發布新版」的第 1–3 步產出 zip,在網頁 **Upload plugin** 手動上傳第一版(`publishPlugin` 只能更新既有 plugin,不能建立)
+3. 同一份 zip 掛到 GitHub Release(tag `jetbrains-v0.1.0`),README 的「Install Plugin from Disk」指向它
+4. 審核通過後:兩份 README 的 JetBrains 安裝段落改成 Marketplace 連結,上線狀態表補上網址
+
+**Plugin 簽章**:Marketplace 會以 JetBrains 憑證替上架的 plugin 簽章,作者自簽是選用;目前不設 `signing`,有需要再補(憑證與密碼一律走環境變數)。
+
+**發布新版時**:
+
+```bash
+# 1. 升 jetbrains/gradle.properties 的 pluginVersion;改寫 plugin.xml 的 <change-notes>,
+#    CHANGELOG.md 的 JetBrains 段落改成新版號與日期
+# 2. 驗證(test 含與 VS Code 版共用的一致性 fixture;verifyPlugin 對最低版本與最新正式版)
+pnpm test && pnpm relocate-anchors
+cd jetbrains && ./gradlew test verifyPlugin
+# 3. 打包,產出 build/distributions/codewalk-<版本>.zip
+./gradlew buildPlugin
+# 4. 先 push(Marketplace 頁面的連結指向 GitHub)
+git push
+# 5. 發佈(首次之後)。token 在 Marketplace 的 My Tokens 產生,fish 用 set -x,用完撤銷
+set -x PUBLISH_TOKEN <token>
+./gradlew publishPlugin
+git tag jetbrains-v<版本> && git push origin jetbrains-v<版本>
+```
+
+Marketplace 同樣不允許覆蓋同版本;每次上傳都要重新審核,通過前使用者看不到新版。
 
 ## 已完成
 

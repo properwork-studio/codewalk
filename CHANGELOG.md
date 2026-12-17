@@ -2,6 +2,31 @@
 
 本檔案格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [語意化版本](https://semver.org/lang/zh-TW/)。
 
+## [未發佈]
+
+### 新增
+
+- **問 AI 可設定送出目標**：設定 `codewalk.askAgent.target` 選擇送進 chat（預設）、終端機，或任何 VS Code 命令（`codewalk.askAgent.commandId`，按鈕文字可用 `codewalk.askAgent.commandLabel` 自訂）。送進終端機前會濾掉控制字元，避免導讀內容夾帶的控制序列被終端機執行
+- **跨編輯器讓位**：同一個 repo 同時在 VS Code 與 JetBrains IDE 開啟時，由先啟動的一方提供 MCP 服務，另一方明確回報而不默默搶走
+
+## [JetBrains 0.1.0] - 未發佈
+
+JetBrains 版首次發佈，支援 IntelliJ IDEA、PyCharm 等 2024.2 以後的 JetBrains IDE。版本號與 VS Code 版各自獨立；plugin ID `com.properworkstudio.codewalk` 永久不改。
+
+### 新增
+
+- **CodeWalk 工具視窗**：與 VS Code 版共用同一份面板，逐步帶讀、跳到對應程式碼、術語註解、quiz、過時偵測；配色跟隨 IDE 主題與編輯器 color scheme，介面語言依 IDE 顯示語言切換繁中或英文
+- **閱讀進度**：記住每份導讀讀到哪一步，可從清單接續
+- **導讀自檢**：「Self-check this walk」動作把問題列在底部的 `CodeWalk Self-Check` 工具視窗
+- **唯讀 MCP server**：探索檔與 VS Code 版同一個位置，agent 設定一次兩邊通用
+- **從外部開啟導讀**：IDE 內建 server 的 `/api/codewalk/open`，或 `jetbrains://…/codewalk/open`
+- **問 AI**：框選文字後送到剪貼簿（預設）、終端機，或執行 IDE action（設定頁內建 GitHub Copilot、Claude Code、JetBrains AI Assistant、Junie 的選項，只列已安裝的）；在 **Settings → Tools → CodeWalk** 設定
+
+### 已知限制
+
+- PyCharm 上未實機驗證 MCP 與從外部開啟導讀
+- JetBrains AI Assistant、Junie 兩個預設選項未實測（需付費帳號）
+
 ## [0.3.0] - 2026-12-16
 
 ### 新增
