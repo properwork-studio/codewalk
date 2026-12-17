@@ -31,7 +31,8 @@ CodeWalk 的價值 = **導讀數量 × 導讀品質 × 播放體驗**。前兩�
 | 程式碼上的導讀標記 | 小 | 中(需導讀密度) | 否 | 6 |
 | 個人筆記 | 小 | 待驗證 | 否 | 押後 |
 | 錄製實作 | 中 | 中 | 很可能要 | 押後 |
-| JetBrains 支援 | **極大** | 長期 | 否 | 明確押後 |
+| JetBrains 支援 | **極大** | 長期 | 否 | **✅ 已完成(2026-12-17,JetBrains 0.1.0)** |
+| 發佈後待修(0.4.0 / JetBrains 0.1.0) | 小 | 中(上架門面與驗證缺口) | 否 | **下一輪先做** |
 
 ---
 
@@ -352,7 +353,9 @@ reviewer 端不是不需要,而是**不該強制** —— review 的訴求是更
 
 ---
 
-## 9. JetBrains 支援(IntelliJ / Android Studio)
+## 9. JetBrains 支援(IntelliJ / Android Studio) ✅ 已完成(2026-12-17)
+
+> 出場條件後來改由 `openspec/decisions.md`「JetBrains 版」定案(2026-12-16,對象是以 IntelliJ 為主力的 Java 後端團隊),實際做法也跟下面的預估不同:host 用 Kotlin 重寫,webview 直接在 JCEF 重用同一份 bundle,沒有重寫 UI。以下保留當時的評估。
 
 ### 要意識到這不是「一個項目」,是第二個產品
 
@@ -361,6 +364,35 @@ IntelliJ Platform SDK 是 Kotlin/Java,webview 要走 JCEF 重寫,`shared/` 的 T
 ### 出場條件(寫死,不再重問)
 
 **VS Code 版有實際使用者,且其中有人明確要求 JetBrains。** 現在兩個都不成立。
+
+---
+
+## 10. 發佈後待修(VS Code 0.4.0 / JetBrains 0.1.0)
+
+> 2026-12-17 發佈與準備 Marketplace 截圖時記下的收尾項目。都是小改或手動驗證,不動 spec scenario。
+
+### 面板版面(`ui/`,兩版共用)
+
+- **quiz 結果頁:長題目換行時,對錯圖示獨佔一行。** 題目短的(一行放得下)圖示跟題目同一行;題目一長,圖示就單獨在上面一行,題目掉到下一行。截圖時第 1 題出現,第 3 題正常
+- **面板窄時,位置列(`路徑:起-迄`)右端被截掉。** 例:`…/OrderService.java:23-33` 在預設寬度下顯示成 `…java:2` 換行 `33`,中間的 `3-` 被面板邊緣切掉。Java 的路徑(`src/main/java/com/…`)特別長,JetBrains 版很容易遇到。修完要確認 VS Code 版的窄側欄也正常
+
+### 手動驗證缺口
+
+- **ask-agent-targets 9.3(JetBrains 實機)**:終端機注入測試(導讀的標題與敘述放 `\u001b[201~echo PWNED`、`\u009b201~`,送進 classic 與 2025.x 新終端機,確認不會被執行)。這是唯一跟安全有關的項目,優先做。步驟見 `openspec/changes/archive/2026-12-17-ask-agent-targets/tasks.md` 9.3
+- **jetbrains-agent-bridge 6.1 在 PyCharm**:MCP 與從外部開啟導讀只在 IDEA 驗過(`./gradlew runPyCharm`)
+
+### Marketplace 審核通過後
+
+- 兩份 README 的 JetBrains 安裝段落,從「zip + GitHub Release」改成 Marketplace 連結
+- `docs/release-checklist.md` 上線狀態表補上 Marketplace 網址,狀態改為已上線
+
+### 下一版 `plugin.xml`(跟著下一次 JetBrains 發版一起改,不單獨發版)
+
+> Marketplace 的「Preserve changes from UI」設為「Use data from plugin.xml」:Description 以 `plugin.xml` 為準,每次上傳都會覆蓋網頁上的修改,**要改描述只能改 `plugin.xml`**。Getting Started、截圖、聯絡資訊是網頁欄位,不受影響。
+
+- `<change-notes>` 改寫成下一版的內容(目前是 0.1.0 的首發說明)
+- 描述開頭目前寫「**CodeWalk** is…」,顯示名稱已改為 CodeWalk Reader;要不要統一由下次發版時決定(工具視窗仍叫 `CodeWalk`)
+- 上面兩個面板版面問題修完後,在 change-notes 註記
 
 ---
 
@@ -390,7 +422,8 @@ IntelliJ Platform SDK 是 Kotlin/Java,webview 要走 JCEF 重寫,`shared/` 的 T
 5. **PR Review 註記**(L2)—— 依賴 2 的機制;方案已從匯出改為原生 comment + agent 通道
 6. **程式碼上的導讀標記** —— 等導讀密度起來;可一併考慮 Taogya 的「未覆蓋檔案」視角(把導讀當成有覆蓋率的東西)
 7. **個人筆記** / **錄製實作** —— 看實際使用行為與投入意願
-8. **JetBrains** —— 等使用者要
+8. ~~**JetBrains**~~ —— ✅ 已完成(2026-12-17,JetBrains 0.1.0)
+9. **發佈後待修**(第 10 節)—— 9.3 安全驗證優先,版面問題當小改處理
 
 **待決事項**(見 [`external-tools-positioning.md`](./external-tools-positioning.md)):
 
