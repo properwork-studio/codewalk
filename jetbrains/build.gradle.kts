@@ -56,6 +56,10 @@ intellijPlatform {
             untilBuild = provider { null }
         }
     }
+    // ./gradlew publishPlugin 用;token 只從環境變數讀,不寫進任何檔案。首次上架須在 Marketplace 網頁手動上傳
+    publishing {
+        token = providers.environmentVariable("PUBLISH_TOKEN")
+    }
     // 不設 untilBuild,未來版本的相容性改由這裡把關:最低支援版本 + 最新正式版(design.md 決策 1、Risks)
     pluginVerification {
         ides {

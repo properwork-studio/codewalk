@@ -55,6 +55,19 @@
     </p>
     ]]></description>
 
+    <!-- Marketplace 的「What's New」。每次升版號時改寫成該版的變更,與根目錄 CHANGELOG.md 的 JetBrains 段落對應 -->
+    <change-notes><![CDATA[
+    <p>First release of CodeWalk for JetBrains IDEs (2024.2 or later).</p>
+    <ul>
+      <li>Step-by-step walkthrough player in a <b>CodeWalk</b> tool window, sharing the same panel as the VS Code version.</li>
+      <li>Reading progress is remembered per walk, and you can resume where you left off.</li>
+      <li><b>Self-check this walk</b> action lists a walk's problems in a <b>CodeWalk Self-Check</b> tool window.</li>
+      <li>Read-only MCP server so an agent can see which walk and step you are on.</li>
+      <li>Open a walk from a terminal or another program through the IDE's built-in server.</li>
+      <li>Ask AI: send a question about the current step to the clipboard, the terminal, or an AI plugin's chat.</li>
+    </ul>
+    ]]></change-notes>
+
     <depends>com.intellij.modules.platform</depends>
     <!-- 送進終端機只在 Terminal plugin 啟用時註冊;停用時交付回報 noTerminal(ask-agent-targets design.md 決策 4) -->
     <depends optional="true" config-file="codewalk-terminal.xml">org.jetbrains.plugins.terminal</depends>
