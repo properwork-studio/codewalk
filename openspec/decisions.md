@@ -52,7 +52,7 @@
 - **JetBrains 版已定案**(2026-12-16,`add-jetbrains-player-core` change)——對象是以 IntelliJ 為主力的 Java 後端團隊。
   - **host 用 Kotlin 全部重寫,不共用 TS 核心**:不跑 Node sidecar、不在 JCEF 裡跑 host 邏輯。webview(`ui/`)兩版共用同一份 bundle,`ui/` 不為 JetBrains 改一行
   - **同 repo**:放在 `jetbrains/`,Gradle 直接吃 `pnpm build` 的 `dist/` 產物,不複製一份 bundle 進去
-  - **plugin ID `com.properworkstudio.codewalk`,永久不改**:從磁碟安裝 zip 的使用者,之後靠同一個 ID 接上 Marketplace 的更新
+  - **plugin ID `com.properworkstudio.codewalk`,永久不改**:從磁碟安裝 zip 的使用者,之後靠同一個 ID 接上 Marketplace 的更新。顯示名稱為「CodeWalk Reader」(2026-12-17):Marketplace 名稱須全域唯一,「CodeWalk」已被他人使用,與 VS Code 版同名;工具視窗仍叫 `CodeWalk`
   - **發佈路徑:先發 zip,再上 Marketplace**。zip 讓團隊從磁碟安裝試用,同時送審;審核通過後改由 Marketplace 發佈
   - **支援 2024.2 以上、只依賴 `com.intellij.modules.platform`**:IntelliJ IDEA、PyCharm 等同平台 IDE 都能裝;不設 `untilBuild`,未來版本的相容性由 CI 的 `verifyPlugin` 把關
   - **兩份 host 實作靠一致性 fixture 防漂移**:`tests/conformance/` 的 golden case 由兩邊的測試跑同一組,不靠人工對讀

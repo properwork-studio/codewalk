@@ -1,7 +1,8 @@
 <!-- JetBrains 版 CodeWalk。plugin id 永久不改:從磁碟安裝的使用者靠它接上 Marketplace 的更新。 -->
 <idea-plugin>
     <id>com.properworkstudio.codewalk</id>
-    <name>CodeWalk</name>
+    <!-- Marketplace 的名稱須全域唯一,「CodeWalk」已被他人使用;與 VS Code 版的顯示名稱一致 -->
+    <name>CodeWalk Reader</name>
     <vendor email="properworkstudio@gmail.com" url="https://github.com/properwork-studio/codewalk">Properwork Studio</vendor>
     <description><![CDATA[
     <p>
