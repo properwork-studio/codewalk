@@ -16,7 +16,8 @@ import * as vscode from 'vscode';
 import { z } from 'zod';
 import { t } from '../shared/i18n';
 import { buildAgentWalkList } from './agentWalkList';
-import { computeDiscoveryFilePath, type McpDiscoveryInfo } from './mcpDiscovery';
+import { computeDiscoveryFilePath, isOwnDiscovery, type McpDiscoveryInfo } from './mcpDiscovery';
+import { isAllowedOrigin } from './mcpOrigin';
 import { checkWalk, SelfCheckError } from './selfCheck/index';
 import type { WalkPlayerViewProvider } from './viewProvider';
 import { listWalkFiles } from './walkLoader';
@@ -25,7 +26,7 @@ import { resolveInWorkspace } from './workspacePath';
 const HEALTH_CHECK_TIMEOUT_MS = 300;
 
 let httpServer: Server | undefined;
-let ownDiscoveryFilePath: string | undefined;
+let ownDiscovery: { path: string; info: McpDiscoveryInfo } | undefined;
 
 async function isServerAlive(port: number): Promise<boolean> {
   try {
@@ -116,7 +117,7 @@ function createMcpServer(provider: WalkPlayerViewProvider, workspaceRoot: string
  * 記錄或首次啟動,正常覆蓋(design.md 決策 4)。
  */
 export async function startMcpServer(provider: WalkPlayerViewProvider, workspaceRoot: string): Promise<void> {
-  const discoveryFilePath = computeDiscoveryFilePath(tmpdir(), workspaceRoot);
+  const discoveryFilePath = computeDiscoveryFilePath(tmpdir(), workspaceRoot, process.platform);
   const existing = await readDiscoveryInfo(discoveryFilePath);
   if (existing && (await isServerAlive(existing.port))) {
     vscode.window.showInformationMessage(t('mcp.anotherWindowServing'));
@@ -130,6 +131,11 @@ export async function startMcpServer(provider: WalkPlayerViewProvider, workspace
   const server = createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200).end('ok');
+      return;
+    }
+    // 擋 DNS rebinding:瀏覽器發出的請求帶有非本機 Origin 時不交給 transport(design.md 決策 5)
+    if (!isAllowedOrigin(req.headers.origin)) {
+      res.writeHead(403).end('Forbidden');
       return;
     }
     void transport.handleRequest(req, res);
@@ -148,21 +154,24 @@ export async function startMcpServer(provider: WalkPlayerViewProvider, workspace
   await writeFile(discoveryFilePath, JSON.stringify(info));
 
   httpServer = server;
-  ownDiscoveryFilePath = discoveryFilePath;
+  ownDiscovery = { path: discoveryFilePath, info };
 }
 
-/** 關閉 HTTP server 並盡力刪除自己寫入的探索檔(design.md 決策 9)。 */
+/**
+ * 關閉 HTTP server 並盡力刪除探索檔(design.md 決策 9)。只刪仍是自己寫的那份——
+ * 已被後來接手的視窗(可能是 JetBrains IDE)覆寫就留著(jetbrains-agent-bridge design.md 決策 8)。
+ */
 export async function stopMcpServer(): Promise<void> {
   if (httpServer) {
     const server = httpServer;
     httpServer = undefined;
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-  if (ownDiscoveryFilePath) {
-    const path = ownDiscoveryFilePath;
-    ownDiscoveryFilePath = undefined;
+  if (ownDiscovery) {
+    const { path, info } = ownDiscovery;
+    ownDiscovery = undefined;
     try {
-      await rm(path, { force: true });
+      if (isOwnDiscovery(await readDiscoveryInfo(path), info)) await rm(path, { force: true });
     } catch {
       // best-effort——探索檔清理失敗不該讓 extension 停用卡住(design.md 決策 9)
     }

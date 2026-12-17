@@ -1,0 +1,9 @@
+{
+  "tool": "current_step",
+  "active": true,
+  "walkPath": "/elsewhere/tour.codewalk.json",
+  "stepIndex": 0,
+  "stepStatus": {
+    "kind": "unanchored"
+  }
+}

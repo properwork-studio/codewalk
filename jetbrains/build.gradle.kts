@@ -103,6 +103,9 @@ tasks.test {
     // 一致性 fixture 與 theme.css 都在 repo 根目錄,兩版共用(design.md 決策 9)
     systemProperty("codewalk.conformanceDir", repoRoot.resolve("tests/conformance").absolutePath)
     systemProperty("codewalk.themeCss", repoRoot.resolve("ui/theme.css").absolutePath)
+    // MCP 工具定義要和 VS Code 版逐字一致,測試直接比對 TS 原始碼的字串(jetbrains-agent-bridge design.md 決策 5)
+    systemProperty("codewalk.mcpServerTs", repoRoot.resolve("src/mcpServer.ts").absolutePath)
     inputs.dir(repoRoot.resolve("tests/conformance")).optional()
     inputs.file(repoRoot.resolve("ui/theme.css"))
+    inputs.file(repoRoot.resolve("src/mcpServer.ts"))
 }

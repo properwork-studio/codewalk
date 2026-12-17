@@ -64,7 +64,19 @@
         <toolWindow id="CodeWalk Self-Check" anchor="bottom" icon="/icons/codewalk.svg"
                     factoryClass="com.properworkstudio.codewalk.selfcheck.SelfCheckToolWindowFactory"/>
         <notificationGroup id="CodeWalk" displayType="BALLOON" key="notification.group.CodeWalk"/>
+        <!-- agent 查詢介面(MCP):每個專案一個 loopback server,探索檔與 VS Code 版共用 -->
+        <postStartupActivity implementation="com.properworkstudio.codewalk.mcp.McpServerStartup"/>
+        <!-- URI 開啟沒帶 project 參數、多個專案都有該導讀時,選最近聚焦的專案 -->
+        <postStartupActivity implementation="com.properworkstudio.codewalk.ProjectFocusTracker"/>
+        <!-- 外部程序開啟導讀:內建 server 的 /api/codewalk/open(主要)與 jetbrains://…/codewalk/open -->
+        <httpRequestHandler implementation="com.properworkstudio.codewalk.OpenWalkRestService"/>
+        <jbProtocolCommand implementation="com.properworkstudio.codewalk.OpenWalkProtocolCommand"/>
     </extensions>
+
+    <applicationListeners>
+        <listener class="com.properworkstudio.codewalk.ProjectFocusActivationListener"
+                  topic="com.intellij.openapi.application.ApplicationActivationListener"/>
+    </applicationListeners>
 
     <!-- 動作文字取自 CodeWalkBundle 的 action.<id>.text,隨 IDE 語言包切換 -->
     <actions>

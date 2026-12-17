@@ -14,9 +14,14 @@ import { resolveLocale, setLocale } from '../shared/i18n';
 import { detectLanguage, EXTENSION_LANGUAGE } from '../shared/language';
 import type { AnchorStatus } from '../shared/protocol';
 import { resolvePassThreshold, scoreQuiz, validateCodewalk, type CodewalkFile } from '../shared/schema';
+import { buildAgentWalkList } from '../src/agentWalkList';
 import { buildAnchorReport } from '../src/anchorCheck';
 import { buildAskAgentPrompt } from '../src/askAgentPrompt';
+import { buildCurrentStepSnapshot } from '../src/currentStepSnapshot';
+import { computeDiscoveryFileName, normalizeWorkspaceRoot } from '../src/mcpDiscovery';
 import { checkWalk, type GitQueries } from '../src/selfCheck';
+import { parseOpenUri } from '../src/uriHandler';
+import { resolveInWorkspace } from '../src/workspacePath';
 import { readSnippetPreviews } from '../src/snippetPreview';
 
 const ROOT = join(process.cwd(), 'tests', 'conformance');
@@ -715,6 +720,175 @@ async function genSelfCheck(): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------- agent-tools
+
+/**
+ * MCP 工具 `codewalk_current_step`、`codewalk_list_walks` 的回傳形狀:agent 端不分編輯器
+ * 用同一套解讀方式(jetbrains-agent-bridge design.md 決策 7)。比對解析後的 JSON 結構。
+ */
+type AgentToolCase =
+  | {
+      tool: 'current_step';
+      /** false 代表沒有作用中導讀(walk 與 walkPath 皆缺席)。 */
+      active: boolean;
+      walkPath?: string;
+      workspaceRoot?: string;
+      stepIndex: number;
+      stepStatus: AnchorStatus;
+    }
+  | { tool: 'list_walks'; workspaceRoot?: string; files: { path: string; title: string }[] };
+
+const agentToolCases: Record<string, AgentToolCase> = {
+  'current-step-inactive': { tool: 'current_step', active: false, workspaceRoot: '/repo', stepIndex: 0, stepStatus: { kind: 'unanchored' } },
+  'current-step-matched': {
+    tool: 'current_step',
+    active: true,
+    walkPath: '/repo/.codewalk/tour.codewalk.json',
+    workspaceRoot: '/repo',
+    stepIndex: 0,
+    stepStatus: { kind: 'matched' },
+  },
+  'current-step-shifted': {
+    tool: 'current_step',
+    active: true,
+    walkPath: '/repo/.codewalk/tour.codewalk.json',
+    workspaceRoot: '/repo',
+    stepIndex: 1,
+    stepStatus: { kind: 'shifted', startLine: 20, endLine: 22 },
+  },
+  'current-step-stale': {
+    tool: 'current_step',
+    active: true,
+    walkPath: '/repo/.codewalk/tour.codewalk.json',
+    workspaceRoot: '/repo',
+    stepIndex: 1,
+    stepStatus: { kind: 'stale', reason: 'notFound' },
+  },
+  'current-step-no-workspace': {
+    tool: 'current_step',
+    active: true,
+    walkPath: '/elsewhere/tour.codewalk.json',
+    stepIndex: 0,
+    stepStatus: { kind: 'unanchored' },
+  },
+  'list-walks-empty': { tool: 'list_walks', workspaceRoot: '/repo', files: [] },
+  'list-walks-multiple': {
+    tool: 'list_walks',
+    workspaceRoot: '/repo',
+    files: [
+      { path: '/repo/.codewalk/a.codewalk.json', title: '導讀 A' },
+      { path: '/repo/.codewalk/nested/b.codewalk.json', title: 'Walk B' },
+    ],
+  },
+};
+
+function genAgentTools(): void {
+  writeJson(join(ROOT, 'agent-tools', 'walk.json'), promptWalk);
+  for (const [name, input] of Object.entries(agentToolCases)) {
+    const dir = join(ROOT, 'agent-tools', name);
+    writeJson(join(dir, 'input.json'), input);
+    const expected =
+      input.tool === 'current_step'
+        ? buildCurrentStepSnapshot({
+            walk: input.active ? promptWalk : undefined,
+            walkPath: input.active ? input.walkPath : undefined,
+            workspaceRoot: input.workspaceRoot,
+            stepIndex: input.stepIndex,
+            stepStatus: input.stepStatus,
+          })
+        : buildAgentWalkList(
+            input.files.map((f) => ({ path: f.path, title: f.title })),
+            input.workspaceRoot,
+          );
+    writeJson(join(dir, 'expected.json'), expected);
+  }
+}
+
+// ---------------------------------------------------------------- open-uri & workspace-path
+
+/**
+ * `open` URI 的參數解析:VS Code 的 `vscode://…/open?…` 與 JetBrains 的兩個進入點共用同一套規則
+ * (jetbrains-agent-bridge design.md 決策 2)。expected 只含兩邊共有的 `walk`、`stepIndex`;
+ * JetBrains 額外讀的 `project` 參數在 VS Code 端必須被忽略。
+ */
+const openUriCases: Record<string, { path: string; query: string }> = {
+  'no-step': { path: '/open', query: 'walk=.codewalk/tour.codewalk.json' },
+  'step-6': { path: '/open', query: 'walk=.codewalk/tour.codewalk.json&step=6' },
+  'step-0': { path: '/open', query: 'walk=tour.codewalk.json&step=0' },
+  'step-leading-zero': { path: '/open', query: 'walk=tour.codewalk.json&step=06' },
+  'step-negative': { path: '/open', query: 'walk=tour.codewalk.json&step=-1' },
+  'step-not-a-number': { path: '/open', query: 'walk=tour.codewalk.json&step=abc' },
+  'step-fraction': { path: '/open', query: 'walk=tour.codewalk.json&step=1.5' },
+  'step-empty': { path: '/open', query: 'walk=tour.codewalk.json&step=' },
+  'step-exponent': { path: '/open', query: 'walk=tour.codewalk.json&step=1e1' },
+  'step-hex': { path: '/open', query: 'walk=tour.codewalk.json&step=0x10' },
+  'path-not-open': { path: '/other', query: 'walk=tour.codewalk.json' },
+  'missing-walk': { path: '/open', query: 'step=1' },
+  'empty-walk': { path: '/open', query: 'walk=&step=1' },
+  'with-project': { path: '/open', query: 'walk=.codewalk/tour.codewalk.json&step=2&project=%2FUsers%2Freader%2Frepo' },
+  'percent-encoded-walk': { path: '/open', query: 'walk=.codewalk%2F%E5%B0%8E%E8%AE%80%20tour.codewalk.json' },
+  'plus-as-space': { path: '/open', query: 'walk=.codewalk/my+tour.codewalk.json' },
+};
+
+function genOpenUri(): void {
+  for (const [name, input] of Object.entries(openUriCases)) {
+    const dir = join(ROOT, 'open-uri', name);
+    writeJson(join(dir, 'input.json'), input);
+    writeJson(join(dir, 'expected.json'), parseOpenUri(input));
+  }
+}
+
+/** `walk` 參數不得逸出 workspace:resolveInWorkspace 是 URI 開啟與 MCP `codewalk_check_walk` 共用的圍堵。 */
+const workspacePathCases: Record<string, { root: string; file: string }> = {
+  'relative-inside': { root: '/repo', file: '.codewalk/tour.codewalk.json' },
+  'dot-slash': { root: '/repo', file: './src/a.ts' },
+  'dotdot-back-inside': { root: '/repo', file: 'src/../.codewalk/tour.codewalk.json' },
+  'root-itself': { root: '/repo', file: '.' },
+  'dotdot-escape': { root: '/repo', file: '../secret.json' },
+  'nested-dotdot-escape': { root: '/repo', file: 'a/../../secret.json' },
+  'absolute-outside': { root: '/repo', file: '/etc/passwd' },
+  'absolute-inside': { root: '/repo', file: '/repo/.codewalk/tour.codewalk.json' },
+  'sibling-prefix-trap': { root: '/repo', file: '../repo-secrets/x.json' },
+  'root-with-trailing-slash': { root: '/repo/', file: '.codewalk/tour.codewalk.json' },
+};
+
+function genWorkspacePath(): void {
+  for (const [name, input] of Object.entries(workspacePathCases)) {
+    const dir = join(ROOT, 'workspace-path', name);
+    writeJson(join(dir, 'input.json'), input);
+    writeJson(join(dir, 'expected.json'), { resolved: resolveInWorkspace(input.root, input.file) });
+  }
+}
+
+// ---------------------------------------------------------------- mcp-discovery
+
+/**
+ * 探索檔檔名:兩個編輯器開同一個 repo 時必須算出同一份檔案(jetbrains-agent-bridge design.md 決策 6)。
+ * platform 寫在 input 裡,讓 macOS 的 CI 也能跑 Windows 的 case。
+ */
+const mcpDiscoveryCases: Record<string, { root: string; platform: string }> = {
+  'macos-plain': { root: '/Users/reader/myrepo', platform: 'darwin' },
+  'macos-trailing-slash': { root: '/Users/reader/myrepo/', platform: 'darwin' },
+  'posix-root': { root: '/', platform: 'linux' },
+  'macos-with-space': { root: '/Users/reader/my repo', platform: 'darwin' },
+  'macos-cjk': { root: '/Users/讀者/導讀專案', platform: 'darwin' },
+  'windows-jetbrains-style': { root: 'C:/work/repo', platform: 'win32' },
+  'windows-vscode-style': { root: 'c:\\work\\repo', platform: 'win32' },
+  'windows-trailing-backslash': { root: 'c:\\work\\repo\\', platform: 'win32' },
+  'windows-drive-root': { root: 'D:/', platform: 'win32' },
+};
+
+function genMcpDiscovery(): void {
+  for (const [name, input] of Object.entries(mcpDiscoveryCases)) {
+    const dir = join(ROOT, 'mcp-discovery', name);
+    writeJson(join(dir, 'input.json'), input);
+    writeJson(join(dir, 'expected.json'), {
+      normalized: normalizeWorkspaceRoot(input.root, input.platform),
+      fileName: computeDiscoveryFileName(input.root, input.platform),
+    });
+  }
+}
+
 async function main(): Promise<void> {
   rmSync(ROOT, { recursive: true, force: true });
   genSchema();
@@ -725,6 +899,10 @@ async function main(): Promise<void> {
   genLanguage();
   genLocale();
   await genSelfCheck();
+  genMcpDiscovery();
+  genAgentTools();
+  genOpenUri();
+  genWorkspacePath();
 }
 
 void main();

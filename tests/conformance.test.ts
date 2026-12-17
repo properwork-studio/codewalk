@@ -3,7 +3,7 @@
  * 函式並與 expected 比對。JetBrains 版的 `ConformanceTest.kt` 跑同一組 case,
  * 兩邊都綠才代表兩份 host 實作行為一致(add-jetbrains-player-core design.md 決策 9)。
  *
- * 改到 schema/錨驗證/snippet 預覽/ask-agent prompt/語言判定/自檢判定的行為時,必須新增
+ * 改到 schema/錨驗證/snippet 預覽/ask-agent prompt/語言判定/自檢判定/探索檔路徑/MCP 工具回傳形狀/URI 解析/workspace 邊界的行為時,必須新增
  * 或更新 fixture(`scripts/gen-conformance-fixtures.ts`),不能只改這裡的斷言。
  */
 
@@ -13,9 +13,14 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { resolveLocale, setLocale } from '../shared/i18n';
 import { detectLanguage } from '../shared/language';
 import { resolvePassThreshold, scoreQuiz, validateCodewalk, type CodewalkFile } from '../shared/schema';
+import { buildAgentWalkList } from '../src/agentWalkList';
 import { buildAnchorReport } from '../src/anchorCheck';
 import { buildAskAgentPrompt } from '../src/askAgentPrompt';
+import { buildCurrentStepSnapshot } from '../src/currentStepSnapshot';
+import { computeDiscoveryFileName, normalizeWorkspaceRoot } from '../src/mcpDiscovery';
 import { checkWalk, type GitQueries } from '../src/selfCheck';
+import { parseOpenUri } from '../src/uriHandler';
+import { resolveInWorkspace } from '../src/workspacePath';
 import { readSnippetPreviews } from '../src/snippetPreview';
 
 const ROOT = join(__dirname, 'conformance');
@@ -119,6 +124,51 @@ describe('conformance: selfcheck', () => {
       findings: result.findings.map(({ message: _message, ...rest }) => rest),
     };
     expect(actual).toEqual(readJson(join(dir, 'expected.json')));
+  });
+});
+
+describe('conformance: mcp-discovery', () => {
+  it.each(caseDirs('mcp-discovery'))('%s', (name) => {
+    const dir = join(ROOT, 'mcp-discovery', name);
+    const { root, platform } = readJson(join(dir, 'input.json'));
+    expect({
+      normalized: normalizeWorkspaceRoot(root, platform),
+      fileName: computeDiscoveryFileName(root, platform),
+    }).toEqual(readJson(join(dir, 'expected.json')));
+  });
+});
+
+describe('conformance: agent-tools', () => {
+  const walk: CodewalkFile = readJson(join(ROOT, 'agent-tools', 'walk.json'));
+  it.each(caseDirs('agent-tools'))('%s', (name) => {
+    const dir = join(ROOT, 'agent-tools', name);
+    const input = readJson(join(dir, 'input.json'));
+    const actual =
+      input.tool === 'current_step'
+        ? buildCurrentStepSnapshot({
+            walk: input.active ? walk : undefined,
+            walkPath: input.active ? input.walkPath : undefined,
+            workspaceRoot: input.workspaceRoot,
+            stepIndex: input.stepIndex,
+            stepStatus: input.stepStatus,
+          })
+        : buildAgentWalkList(input.files, input.workspaceRoot);
+    expect(actual).toEqual(readJson(join(dir, 'expected.json')));
+  });
+});
+
+describe('conformance: open-uri', () => {
+  it.each(caseDirs('open-uri'))('%s', (name) => {
+    const dir = join(ROOT, 'open-uri', name);
+    expect(parseOpenUri(readJson(join(dir, 'input.json')))).toEqual(readJson(join(dir, 'expected.json')));
+  });
+});
+
+describe('conformance: workspace-path', () => {
+  it.each(caseDirs('workspace-path'))('%s', (name) => {
+    const dir = join(ROOT, 'workspace-path', name);
+    const { root, file } = readJson(join(dir, 'input.json'));
+    expect({ resolved: resolveInWorkspace(root, file) }).toEqual(readJson(join(dir, 'expected.json')));
   });
 });
 

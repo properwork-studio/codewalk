@@ -71,7 +71,7 @@ const zhTW = {
   'host.invalidWalkPath': '無效的導讀路徑:{path}',
 
   'mcp.anotherWindowServing':
-    '這個專案已經有另一個 VS Code 視窗在提供 CodeWalk 的 MCP 服務,本視窗不會另外啟動。',
+    '這個專案已經有另一個編輯器視窗在提供 CodeWalk 的 MCP 服務,本視窗不會另外啟動。',
 
   'selfCheck.commandTitle': '自檢這份導讀',
   'selfCheck.pickWalkPrompt': '要自檢哪一份導讀?',
@@ -160,7 +160,7 @@ const en: Record<TranslationKey, string> = {
   'host.invalidWalkPath': 'Invalid walk path: {path}',
 
   'mcp.anotherWindowServing':
-    'Another VS Code window is already serving CodeWalk MCP for this project — this window will not start its own.',
+    'Another editor window is already serving CodeWalk MCP for this project — this window will not start its own.',
 
   'selfCheck.commandTitle': 'Self-check this walk',
   'selfCheck.pickWalkPrompt': 'Which walk should be checked?',

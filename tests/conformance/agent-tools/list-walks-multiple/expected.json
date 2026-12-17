@@ -1,0 +1,12 @@
+{
+  "walks": [
+    {
+      "path": ".codewalk/a.codewalk.json",
+      "title": "導讀 A"
+    },
+    {
+      "path": ".codewalk/nested/b.codewalk.json",
+      "title": "Walk B"
+    }
+  ]
+}

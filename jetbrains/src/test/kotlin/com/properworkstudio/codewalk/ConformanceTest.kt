@@ -6,6 +6,7 @@ package com.properworkstudio.codewalk
 
 import com.properworkstudio.codewalk.protocol.AnchorStatus
 import com.properworkstudio.codewalk.protocol.StaleReason
+import com.properworkstudio.codewalk.protocol.WalkFileSummary
 import com.properworkstudio.codewalk.schema.CodewalkFile
 import com.properworkstudio.codewalk.schema.ValidationResult
 import com.properworkstudio.codewalk.schema.resolvePassThreshold
@@ -16,6 +17,7 @@ import com.properworkstudio.codewalk.selfcheck.checkWalk
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -162,6 +164,79 @@ class ConformanceTest {
                 result.toJson(includeWalk = false, includeMessage = false),
                 dir.fileName.toString(),
             )
+        }
+    }
+
+    @TestFactory
+    fun agentTools(): List<DynamicTest> {
+        val walk = validWalk(root.resolve("agent-tools/walk.json"))
+        return caseDirs("agent-tools").map { dir ->
+            DynamicTest.dynamicTest(dir.fileName.toString()) {
+                val input = readJson(dir.resolve("input.json")).jsonObject
+                val workspaceRoot = input["workspaceRoot"]?.jsonPrimitive?.content
+                val actual = if (input.getValue("tool").jsonPrimitive.content == "current_step") {
+                    val active = input.getValue("active").jsonPrimitive.booleanOrNull!!
+                    buildCurrentStepSnapshot(
+                        walk = if (active) walk else null,
+                        walkPath = if (active) input.getValue("walkPath").jsonPrimitive.content else null,
+                        workspaceRoot = workspaceRoot,
+                        stepIndex = input.getValue("stepIndex").jsonPrimitive.intOrNull!!,
+                        stepStatus = parseStatus(input.getValue("stepStatus").jsonObject),
+                    ).toJson()
+                } else {
+                    val files = (input.getValue("files") as JsonArray).map {
+                        val f = it.jsonObject
+                        WalkFileSummary(f.getValue("path").jsonPrimitive.content, f.getValue("title").jsonPrimitive.content)
+                    }
+                    buildAgentWalkList(files, workspaceRoot)
+                }
+                assertJsonEquals(readJson(dir.resolve("expected.json")), actual, dir.fileName.toString())
+            }
+        }
+    }
+
+    @TestFactory
+    fun openUri(): List<DynamicTest> = caseDirs("open-uri").map { dir ->
+        DynamicTest.dynamicTest(dir.fileName.toString()) {
+            val input = readJson(dir.resolve("input.json")).jsonObject
+            val request = parseOpenRequest(
+                input.getValue("path").jsonPrimitive.content,
+                parseQuery(input.getValue("query").jsonPrimitive.content),
+            )
+            // expected 只含兩邊共有的欄位;project 是 JetBrains 專屬,不比對
+            val actual = if (request == null) {
+                JsonNull
+            } else {
+                buildJsonObject {
+                    put("walk", request.walk)
+                    request.stepIndex?.let { put("stepIndex", it) }
+                }
+            }
+            assertJsonEquals(readJson(dir.resolve("expected.json")), actual, dir.fileName.toString())
+        }
+    }
+
+    @TestFactory
+    fun workspacePath(): List<DynamicTest> = caseDirs("workspace-path").map { dir ->
+        DynamicTest.dynamicTest(dir.fileName.toString()) {
+            val input = readJson(dir.resolve("input.json")).jsonObject
+            val resolved = resolveInWorkspace(input.getValue("root").jsonPrimitive.content, input.getValue("file").jsonPrimitive.content)
+            val actual = buildJsonObject { put("resolved", resolved) }
+            assertJsonEquals(readJson(dir.resolve("expected.json")), actual, dir.fileName.toString())
+        }
+    }
+
+    @TestFactory
+    fun mcpDiscovery(): List<DynamicTest> = caseDirs("mcp-discovery").map { dir ->
+        DynamicTest.dynamicTest(dir.fileName.toString()) {
+            val input = readJson(dir.resolve("input.json")).jsonObject
+            val root = input.getValue("root").jsonPrimitive.content
+            val platform = input.getValue("platform").jsonPrimitive.content
+            val actual = buildJsonObject {
+                put("normalized", normalizeWorkspaceRoot(root, platform))
+                put("fileName", computeDiscoveryFileName(root, platform))
+            }
+            assertJsonEquals(readJson(dir.resolve("expected.json")), actual, dir.fileName.toString())
         }
     }
 

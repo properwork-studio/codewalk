@@ -1,0 +1,9 @@
+{
+  "tool": "current_step",
+  "active": false,
+  "workspaceRoot": "/repo",
+  "stepIndex": 0,
+  "stepStatus": {
+    "kind": "unanchored"
+  }
+}

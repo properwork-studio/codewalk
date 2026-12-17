@@ -749,7 +749,7 @@
       "title": "第 29 步:agent 產完導讀後怎麼把面板打開——URI 解析",
       "file": "src/uriHandler.ts",
       "startLine": 10,
-      "endLine": 27,
+      "endLine": 31,
       "narration": "`add-mcp-bridge` 補的是另一個方向:agent 產完導讀後,自己把面板打開並跳到指定步驟,不必勞煩讀者手動找檔案、點開面板。入口是一個 URI:\n\n`vscode://{publisher}.{name}/open?walk=<workspace 相對路徑>&step=<0-based 索引,選填>`\n\n`parseOpenUri()` 只做 URI 本身的語法解析,刻意不碰 `vscode` API,讓這段邏輯可以像 `askAgentPrompt.ts` 一樣獨立單元測試。三個細節:\n\n- `uri.path !== '/open'` 或缺少 `walk` 參數時回傳 `null`,讓呼叫端安靜忽略——不是每個抵達的 URI 都合法\n- `step` 是選填的:沒帶就代表從第一步開始;帶了但不是合法的非負整數(打錯、負數),就退回「當作沒帶」而不是報錯擋住整個開啟動作——**能開就先開,步驟索引壞掉不該連導讀都打不開**\n- `step` 的基準是 **0-based**,跟 `.codewalk.json` 的 `steps[N]` 陣列索引一致,也跟第 26 步 `askAgentPrompt.ts` 用的索引基準相同——agent 讀 JSON 拿到的索引可以直接塞進 URL,不必換算\n\n真正的路徑安全檢查——擋 `..` 逸出、解析成 workspace 內的絕對路徑——不在這裡做,交給下一步的 `openWalkFromUri()`。這裡只負責把字串拆開。",
       "terms": [],
       "items": [
@@ -757,12 +757,12 @@
           "kind": "snippet",
           "label": "createUriHandler:註冊給 registerUriHandler 的物件",
           "file": "src/uriHandler.ts",
-          "startLine": 29,
-          "endLine": 38,
+          "startLine": 32,
+          "endLine": 41,
           "anchor": "/** 註冊給 `vscode.window.registerUriHandler` 的 handler 物件。 */\nexport function createUriHandler(provider: WalkPlayerViewProvider): { handleUri(uri: OpenUriLike): void } {\n  return {\n    handleUri(uri: OpenUriLike): void {\n      const parsed = parseOpenUri(uri);\n      if (!parsed) return;\n      void provider.openWalkFromUri(parsed.walk, parsed.stepIndex);\n    },\n  };\n}"
         }
       ],
-      "anchor": "/** `vscode.Uri` 中這支函式實際用到的部分——用結構型別而非 import `vscode`,讓解析邏輯不依賴 vscode 模組。 */\nexport interface OpenUriLike {\n  path: string;\n  query: string;\n}\n\n/** 解析出的 `open` 請求;`uri.path` 不是 `/open` 或缺少 `walk` 參數時為 `null`。 */\nexport function parseOpenUri(uri: OpenUriLike): { walk: string; stepIndex?: number } | null {\n  if (uri.path !== '/open') return null;\n  const params = new URLSearchParams(uri.query);\n  const walk = params.get('walk');\n  if (!walk) return null;\n  const stepParam = params.get('step');\n  if (stepParam === null) return { walk };\n  const stepIndex = Number(stepParam);\n  if (!Number.isInteger(stepIndex) || stepIndex < 0) return { walk };\n  return { walk, stepIndex };\n}"
+      "anchor": "/** `vscode.Uri` 中這支函式實際用到的部分——用結構型別而非 import `vscode`,讓解析邏輯不依賴 vscode 模組。 */\nexport interface OpenUriLike {\n  path: string;\n  query: string;\n}\n\n/**\n * 解析出的 `open` 請求;`uri.path` 不是 `/open` 或缺少 `walk` 參數時為 `null`。\n * 其他參數(例如 JetBrains 版用來指定專案的 `project`)一律忽略。規則與 JetBrains 版\n * `OpenUri.kt` 相同,由 `tests/conformance/open-uri/` 鎖住。\n */\nexport function parseOpenUri(uri: OpenUriLike): { walk: string; stepIndex?: number } | null {\n  if (uri.path !== '/open') return null;\n  const params = new URLSearchParams(uri.query);\n  const walk = params.get('walk');\n  if (!walk) return null;\n  const stepParam = params.get('step');\n  // 只認十進位數字:`Number()` 會把空字串、`1e1`、`0x10` 也當成整數,JetBrains 版不必模仿這些 JS 特例\n  if (stepParam === null || !/^\\d+$/.test(stepParam)) return { walk };\n  return { walk, stepIndex: Number(stepParam) };\n}\n"
     },
     {
       "title": "第 30 步:URI 抵達時面板可能還沒蓋出來——以及一個關於啟動時機的真實 bug",
@@ -783,8 +783,8 @@
     {
       "title": "第 31 步:embedded 在 extension 裡的 MCP server——兩個唯讀工具與雙開協調",
       "file": "src/mcpServer.ts",
-      "startLine": 109,
-      "endLine": 152,
+      "startLine": 110,
+      "endLine": 158,
       "narration": "URI handler 解決「開面板」,MCP server 解決「查狀態」——agent 想知道讀者目前讀到哪一份導讀、第幾步,不必再靠讀者口述。\n\n**傳輸層選 extension 內嵌的 Streamable HTTP,不是 agent 端自己 spawn 的 stdio。** 理由很直接:讀者的閱讀狀態活在正在跑的 extension host 記憶體裡,agent 端 spawn 的 process 是全新、獨立的,跟它沒有共用記憶體,得再繞一層跨 process 溝通才拿得到即時狀態——等於自己重新發明 HTTP。用官方 `@modelcontextprotocol/sdk`,server 自己 `listen(0)` 讓 OS 分配一個空閒 port,直接持有 `WalkPlayerViewProvider` 的參照。\n\n**多視窗協調不做真正的鎖。** 同一個 workspace 被兩個視窗同時開啟時,新視窗先讀探索檔(見下一步)、對記錄的 port 打一次短逾時的 `GET /health`:活著就判定另一個視窗已經在服務,不啟動也不覆蓋,只用 `showInformationMessage` 通知讀者一次(不是靜默放棄);沒反應(逾時、連線被拒、或檔案根本不存在)就視為殭屍記錄或首次啟動,直接覆蓋、正常啟動。檔案鎖或心跳機制能做得更嚴謹,但兩個視窗幾乎同時啟動的機率極窄,換來的複雜度不成比例——這是刻意接受的邊角案例,不是遺漏。\n\n兩個工具都是唯讀:`codewalk_current_step` 直接呼叫 `provider.getCurrentStepSnapshot()`(下一步細看),`codewalk_list_walks` 包一層既有的 `listWalkFiles()`。MCP tool handler 本身沒有業務邏輯,只是把既有狀態包成 MCP 的回傳格式——跟第 26 步 `askAgentPrompt.ts` 的抽法是同一個原則:能重算的狀態不重算,一律讀既有的單一真相來源。",
       "terms": [
         {
@@ -801,24 +801,24 @@
           "kind": "snippet",
           "label": "createMcpServer:兩個唯讀工具,handler 沒有自己的業務邏輯",
           "file": "src/mcpServer.ts",
-          "startLine": 50,
-          "endLine": 107,
+          "startLine": 51,
+          "endLine": 108,
           "anchor": "function createMcpServer(provider: WalkPlayerViewProvider, workspaceRoot: string): McpServer {\n  const server = new McpServer({ name: 'codewalk-reader', version: '1.0.0' });\n\n  server.registerTool(\n    'codewalk_current_step',\n    {\n      title: 'CodeWalk current step',\n      description: '取得讀者目前在 CodeWalk 面板瀏覽到哪一份導讀、第幾步(唯讀,不改變面板狀態)。',\n    },\n    async () => {\n      const snapshot = provider.getCurrentStepSnapshot();\n      return { content: [{ type: 'text', text: JSON.stringify(snapshot) }] };\n    },\n  );\n\n  server.registerTool(\n    'codewalk_list_walks',\n    {\n      title: 'CodeWalk list walks',\n      description: '列出目前 workspace 下可播放的導讀(路徑與標題)。',\n    },\n    async () => {\n      const files = await listWalkFiles(workspaceRoot);\n      const result = buildAgentWalkList(files, workspaceRoot);\n      return { content: [{ type: 'text', text: JSON.stringify(result) }] };\n    },\n  );\n\n  server.registerTool(\n    'codewalk_check_walk',\n    {\n      title: 'CodeWalk check walk',\n      description:\n        '對指定的導讀執行 walk-selfcheck(唯讀,只報告不修復——不會修改導讀檔或任何被引用的程式碼)。' +\n        '回傳結構與命令列 `--json` 輸出完全相同(單一物件包在陣列中),不需要為兩個來源各寫一套解析。',\n      inputSchema: { walk: z.string().describe('導讀檔的 workspace 相對路徑') },\n    },\n    async ({ walk }) => {\n      const absPath = resolveInWorkspace(workspaceRoot, walk);\n      if (absPath === null || !existsSync(absPath)) {\n        return {\n          content: [\n            { type: 'text', text: JSON.stringify({ toolError: true, message: `Walk not found: ${walk}` }) },\n          ],\n        };\n      }\n      try {\n        const result = await checkWalk(absPath, workspaceRoot);\n        return { content: [{ type: 'text', text: JSON.stringify([result]) }] };\n      } catch (err) {\n        const message = err instanceof SelfCheckError ? err.message : String(err);\n        return { content: [{ type: 'text', text: JSON.stringify({ toolError: true, message }) }] };\n      }\n    },\n  );\n\n  return server;\n}"
         },
         {
           "kind": "snippet",
           "label": "computeDiscoveryFilePath:每個 workspace 一份探索檔",
           "file": "src/mcpDiscovery.ts",
-          "startLine": 16,
-          "endLine": 25,
-          "anchor": "/**\n * 算出某個 workspace 對應的探索檔絕對路徑。同一個 `workspaceRoot` 一律得到\n * 同一個路徑,不同 workspace 天生不會撞到同一份檔案。\n *\n * @param tmpDir - `os.tmpdir()` 的回傳值,呼叫端傳入以便測試不依賴實際檔案系統\n */\nexport function computeDiscoveryFilePath(tmpDir: string, workspaceRoot: string): string {\n  const hash = createHash('sha256').update(workspaceRoot).digest('hex').slice(0, 16);\n  return join(tmpDir, 'codewalk-mcp', `${hash}.json`);\n}"
+          "startLine": 49,
+          "endLine": 67,
+          "anchor": "/** 探索檔的檔名(`<hash>.json`),不含目錄;兩個 host 的一致性 fixture 比對這一層。 */\nexport function computeDiscoveryFileName(workspaceRoot: string, platform: string): string {\n  const hash = createHash('sha256')\n    .update(normalizeWorkspaceRoot(workspaceRoot, platform))\n    .digest('hex')\n    .slice(0, 16);\n  return `${hash}.json`;\n}\n\n/**\n * 算出某個 workspace 對應的探索檔絕對路徑。同一個 workspace 一律得到\n * 同一個路徑,不同 workspace 天生不會撞到同一份檔案。\n *\n * @param tmpDir - `os.tmpdir()` 的回傳值,呼叫端傳入以便測試不依賴實際檔案系統\n * @param platform - `process.platform`,決定路徑正規化規則\n */\nexport function computeDiscoveryFilePath(tmpDir: string, workspaceRoot: string, platform: string): string {\n  return join(tmpDir, 'codewalk-mcp', computeDiscoveryFileName(workspaceRoot, platform));\n}"
         },
         {
           "kind": "tip",
           "text": "health check 的逾時只設 300ms——這段網路往返包在 fire-and-forget 裡(下一步會看到 `extension.ts` 怎麼呼叫它),不阻塞 `activate()` 本身,讀者感知不到這個延遲。"
         }
       ],
-      "anchor": "/**\n * 啟動 MCP server。呼叫端(`extension.ts`)必須以 fire-and-forget 呼叫,啟動\n * 失敗不該擋住 extension 的其他功能(design.md 決策 9)。\n *\n * @remarks\n * 先對探索檔記錄的 port(若存在)做一次 health check——活著就判定另一個視窗\n * 已在服務這個 workspace,不啟動也不覆蓋,只通知讀者一次;沒反應則視為殭屍\n * 記錄或首次啟動,正常覆蓋(design.md 決策 4)。\n */\nexport async function startMcpServer(provider: WalkPlayerViewProvider, workspaceRoot: string): Promise<void> {\n  const discoveryFilePath = computeDiscoveryFilePath(tmpdir(), workspaceRoot);\n  const existing = await readDiscoveryInfo(discoveryFilePath);\n  if (existing && (await isServerAlive(existing.port))) {\n    vscode.window.showInformationMessage(t('mcp.anotherWindowServing'));\n    return;\n  }\n\n  const mcpServer = createMcpServer(provider, workspaceRoot);\n  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID() });\n  await mcpServer.connect(transport);\n\n  const server = createServer((req, res) => {\n    if (req.method === 'GET' && req.url === '/health') {\n      res.writeHead(200).end('ok');\n      return;\n    }\n    void transport.handleRequest(req, res);\n  });\n\n  await new Promise<void>((resolve, reject) => {\n    server.once('error', reject);\n    server.listen(0, '127.0.0.1', resolve);\n  });\n\n  const address = server.address();\n  const port = typeof address === 'object' && address ? address.port : 0;\n\n  await mkdir(dirname(discoveryFilePath), { recursive: true });\n  const info: McpDiscoveryInfo = { port, pid: process.pid };\n  await writeFile(discoveryFilePath, JSON.stringify(info));\n\n  httpServer = server;\n  ownDiscoveryFilePath = discoveryFilePath;\n}"
+      "anchor": "/**\n * 啟動 MCP server。呼叫端(`extension.ts`)必須以 fire-and-forget 呼叫,啟動\n * 失敗不該擋住 extension 的其他功能(design.md 決策 9)。\n *\n * @remarks\n * 先對探索檔記錄的 port(若存在)做一次 health check——活著就判定另一個視窗\n * 已在服務這個 workspace,不啟動也不覆蓋,只通知讀者一次;沒反應則視為殭屍\n * 記錄或首次啟動,正常覆蓋(design.md 決策 4)。\n */\nexport async function startMcpServer(provider: WalkPlayerViewProvider, workspaceRoot: string): Promise<void> {\n  const discoveryFilePath = computeDiscoveryFilePath(tmpdir(), workspaceRoot, process.platform);\n  const existing = await readDiscoveryInfo(discoveryFilePath);\n  if (existing && (await isServerAlive(existing.port))) {\n    vscode.window.showInformationMessage(t('mcp.anotherWindowServing'));\n    return;\n  }\n\n  const mcpServer = createMcpServer(provider, workspaceRoot);\n  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID() });\n  await mcpServer.connect(transport);\n\n  const server = createServer((req, res) => {\n    if (req.method === 'GET' && req.url === '/health') {\n      res.writeHead(200).end('ok');\n      return;\n    }\n    // 擋 DNS rebinding:瀏覽器發出的請求帶有非本機 Origin 時不交給 transport(design.md 決策 5)\n    if (!isAllowedOrigin(req.headers.origin)) {\n      res.writeHead(403).end('Forbidden');\n      return;\n    }\n    void transport.handleRequest(req, res);\n  });\n\n  await new Promise<void>((resolve, reject) => {\n    server.once('error', reject);\n    server.listen(0, '127.0.0.1', resolve);\n  });\n\n  const address = server.address();\n  const port = typeof address === 'object' && address ? address.port : 0;\n\n  await mkdir(dirname(discoveryFilePath), { recursive: true });\n  const info: McpDiscoveryInfo = { port, pid: process.pid };\n  await writeFile(discoveryFilePath, JSON.stringify(info));\n\n  httpServer = server;\n  ownDiscovery = { path: discoveryFilePath, info };\n}"
     },
     {
       "title": "第 32 步:MCP 工具背後的純函式——不重算,只是組裝既有狀態",
@@ -939,8 +939,8 @@
           "kind": "snippet",
           "label": "codewalk_check_walk:同一個核心,包成 MCP 的回傳格式",
           "file": "src/mcpServer.ts",
-          "startLine": 78,
-          "endLine": 104,
+          "startLine": 79,
+          "endLine": 105,
           "anchor": "  server.registerTool(\n    'codewalk_check_walk',\n    {\n      title: 'CodeWalk check walk',\n      description:\n        '對指定的導讀執行 walk-selfcheck(唯讀,只報告不修復——不會修改導讀檔或任何被引用的程式碼)。' +\n        '回傳結構與命令列 `--json` 輸出完全相同(單一物件包在陣列中),不需要為兩個來源各寫一套解析。',\n      inputSchema: { walk: z.string().describe('導讀檔的 workspace 相對路徑') },\n    },\n    async ({ walk }) => {\n      const absPath = resolveInWorkspace(workspaceRoot, walk);\n      if (absPath === null || !existsSync(absPath)) {\n        return {\n          content: [\n            { type: 'text', text: JSON.stringify({ toolError: true, message: `Walk not found: ${walk}` }) },\n          ],\n        };\n      }\n      try {\n        const result = await checkWalk(absPath, workspaceRoot);\n        return { content: [{ type: 'text', text: JSON.stringify([result]) }] };\n      } catch (err) {\n        const message = err instanceof SelfCheckError ? err.message : String(err);\n        return { content: [{ type: 'text', text: JSON.stringify({ toolError: true, message }) }] };\n      }\n    },\n  );"
         }
       ],

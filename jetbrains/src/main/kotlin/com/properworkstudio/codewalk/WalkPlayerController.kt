@@ -23,6 +23,7 @@ import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.JBColor
 import com.properworkstudio.codewalk.protocol.AnchorReport
 import com.properworkstudio.codewalk.protocol.AnchorStatus
@@ -82,6 +83,13 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
     @Volatile var hasActiveWalk: Boolean = false
         private set
 
+    /**
+     * MCP `codewalk_current_step` 讀的快照。只由 inbox coroutine 在狀態改變後整份替換,MCP server
+     * 的執行緒只讀這個欄位——查詢不排進 inbox、也不改變面板狀態(jetbrains-agent-bridge design.md 決策 7)。
+     */
+    @Volatile var currentStepSnapshot: CurrentStepSnapshot = CurrentStepSnapshot.Inactive
+        private set
+
     init {
         cs.launch(Dispatchers.IO) {
             for (message in inbox) {
@@ -89,6 +97,7 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
                     when (message) {
                         is WebviewToHostMessage -> handle(message)
                         ThemeRefresh -> sendTheme()
+                        is OpenFromUri -> handleOpenFromUri(message)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -124,6 +133,33 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
     /** IDE 動作(下一步、上一步、回到本步)走和 webview 相同的佇列,不會和面板操作亂序。 */
     fun dispatch(message: WebviewToHostMessage) {
         inbox.trySend(message)
+    }
+
+    /**
+     * URI 開啟請求(路由與逸出檢查已在進入點做完):打開工具視窗、載入導讀並跳到指定步驟,取代
+     * 「接續上次進度」。走 [inbox],不會和面板操作亂序(jetbrains-agent-bridge design.md 決策 4)。
+     *
+     * @param absPath 已確認位於本專案內的導讀檔絕對路徑
+     * @param stepIndex 0-based;null 時停在第一步,超出範圍時夾到最後一步
+     */
+    fun openFromUri(absPath: String, stepIndex: Int?) {
+        inbox.trySend(OpenFromUri(absPath, stepIndex))
+    }
+
+    /** webview 還沒 ready 時收到的 URI 開啟請求,在 `webviewReady` 時取代還原動作。只在 inbox coroutine 存取。 */
+    private var pendingOpen: OpenFromUri? = null
+
+    private suspend fun handleOpenFromUri(request: OpenFromUri) {
+        // 第一次 show 會建立 JCEF 面板,之後 webview 送來 webviewReady
+        withContext(Dispatchers.EDT) {
+            ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID)?.show(null)
+        }
+        if (ready) openWalkAt(request) else pendingOpen = request
+    }
+
+    private suspend fun openWalkAt(request: OpenFromUri) {
+        // resume = false:和讀者從列表選導讀一樣跳轉編輯器;載入失敗時面板顯示錯誤,不動原本的導讀
+        if (loadWalk(request.absPath, resume = false) && request.stepIndex != null) setStep(request.stepIndex)
     }
 
     /**
@@ -163,7 +199,10 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
                 ready = true
                 sendTheme()
                 sendFileList()
-                sendRestoreIfActive()
+                val pending = pendingOpen
+                pendingOpen = null
+                // URI 指定的導讀取代「回灌原本的導讀」,而不是疊加(agent-bridge「取代而非疊加」)
+                if (pending != null) openWalkAt(pending) else sendRestoreIfActive()
             }
             is WebviewToHostMessage.SelectWalkFile -> loadWalk(message.path, resume = false)
             is WebviewToHostMessage.ResumeWalk -> loadWalk(message.path, resume = true)
@@ -198,6 +237,11 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
         refDrifted = false
         stepIndex = 0
         hasActiveWalk = false
+        publishSnapshot()
+    }
+
+    private fun publishSnapshot() {
+        currentStepSnapshot = buildCurrentStepSnapshot(currentWalk, currentWalkPath, root, stepIndex, currentStepStatus())
     }
 
     private suspend fun copyToClipboard(content: String) = withContext(Dispatchers.EDT) {
@@ -283,17 +327,18 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
         post(HostToWebviewMessage.WalkLoaded(walk.json, stepIndex, refDrifted, report, readCurrentSnippetPreviews(), restored = true))
     }
 
-    private suspend fun loadWalk(path: String, resume: Boolean) {
+    /** 載入導讀;失敗時在面板顯示錯誤並回傳 false,原本的播放狀態不變。 */
+    private suspend fun loadWalk(path: String, resume: Boolean): Boolean {
         val result = try {
             loadCodewalkFile(path)
         } catch (_: IOException) {
             post(HostToWebviewMessage.LoadError(text.t("host.fileNotFound", mapOf("file" to path))))
-            return
+            return false
         }
         val walk = when (result) {
             is ValidationResult.Invalid -> {
                 post(HostToWebviewMessage.LoadError(result.errors.joinToString("; ")))
-                return
+                return false
             }
             is ValidationResult.Valid -> result.value
         }
@@ -313,9 +358,11 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
         // 接續上次:起始步驟取自留存進度,且不跳轉編輯器(reading-progress「恢復閱讀位置不改動編輯器」)
         val progress = if (resume && root != null) project.service<ProgressStore>().get(root, path, walk.ref) else null
         stepIndex = resumeStepIndex(progress, walk.steps.size)
+        publishSnapshot()
 
         post(HostToWebviewMessage.WalkLoaded(walk.json, stepIndex, refDrifted, anchorReport!!, readCurrentSnippetPreviews()))
         if (!resume) jumpToCurrentStep()
+        return true
     }
 
     private suspend fun moveStep(delta: Int) {
@@ -326,6 +373,7 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
     private suspend fun setStep(index: Int) {
         val walk = currentWalk ?: return
         stepIndex = index.coerceIn(0, walk.steps.size - 1)
+        publishSnapshot()
         saveProgress()
         post(HostToWebviewMessage.StepChanged(stepIndex, readCurrentSnippetPreviews()))
         jumpToCurrentStep()
@@ -368,7 +416,13 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
     /** 主題變動後重送 `themeChanged` 的內部事件,走同一個佇列以免和其他訊息交錯。 */
     private data object ThemeRefresh
 
+    /** [openFromUri] 丟進佇列的請求。 */
+    private data class OpenFromUri(val absPath: String, val stepIndex: Int?)
+
     companion object {
+        /** `plugin.xml` 宣告的主工具視窗 id。 */
+        const val TOOL_WINDOW_ID = "CodeWalk"
+
         /** 取得專案的 controller。 */
         fun getInstance(project: Project): WalkPlayerController = project.service()
     }

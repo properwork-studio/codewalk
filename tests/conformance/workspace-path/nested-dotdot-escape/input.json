@@ -1,0 +1,4 @@
+{
+  "root": "/repo",
+  "file": "a/../../secret.json"
+}

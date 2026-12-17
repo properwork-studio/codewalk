@@ -1,0 +1,30 @@
+{
+  "title": "範例導讀",
+  "ref": "a1b2c3d4",
+  "steps": [
+    {
+      "title": "為什麼驗證放在這裡",
+      "file": "src/viewProvider.ts",
+      "startLine": 45,
+      "endLine": 52,
+      "narration": "n"
+    },
+    {
+      "title": "Why validation lives here",
+      "file": "src/Main.java",
+      "startLine": 10,
+      "endLine": 12,
+      "narration": "n"
+    }
+  ],
+  "quiz": [
+    {
+      "question": "q",
+      "options": [
+        "a",
+        "b"
+      ],
+      "correctIndex": 0
+    }
+  ]
+}

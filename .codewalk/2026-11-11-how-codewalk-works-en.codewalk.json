@@ -65,9 +65,9 @@
       "title": "Any AI agent can open a walk for you",
       "file": "src/uriHandler.ts",
       "startLine": 16,
-      "endLine": 27,
+      "endLine": 31,
       "narration": "An agent that just generated a walk can hand it straight to you with one URI:\n\n`vscode://properworkstudio.codewalk-reader/open?walk=…&step=0`\n\nThat's how this demo was opened. Next: the quiz — reading isn't the same as understanding.",
-      "anchor": "/** 解析出的 `open` 請求;`uri.path` 不是 `/open` 或缺少 `walk` 參數時為 `null`。 */\nexport function parseOpenUri(uri: OpenUriLike): { walk: string; stepIndex?: number } | null {\n  if (uri.path !== '/open') return null;\n  const params = new URLSearchParams(uri.query);\n  const walk = params.get('walk');\n  if (!walk) return null;\n  const stepParam = params.get('step');\n  if (stepParam === null) return { walk };\n  const stepIndex = Number(stepParam);\n  if (!Number.isInteger(stepIndex) || stepIndex < 0) return { walk };\n  return { walk, stepIndex };\n}"
+      "anchor": "/**\n * 解析出的 `open` 請求;`uri.path` 不是 `/open` 或缺少 `walk` 參數時為 `null`。\n * 其他參數(例如 JetBrains 版用來指定專案的 `project`)一律忽略。規則與 JetBrains 版\n * `OpenUri.kt` 相同,由 `tests/conformance/open-uri/` 鎖住。\n */\nexport function parseOpenUri(uri: OpenUriLike): { walk: string; stepIndex?: number } | null {\n  if (uri.path !== '/open') return null;\n  const params = new URLSearchParams(uri.query);\n  const walk = params.get('walk');\n  if (!walk) return null;\n  const stepParam = params.get('step');\n  // 只認十進位數字:`Number()` 會把空字串、`1e1`、`0x10` 也當成整數,JetBrains 版不必模仿這些 JS 特例\n  if (stepParam === null || !/^\\d+$/.test(stepParam)) return { walk };\n  return { walk, stepIndex: Number(stepParam) };\n}\n"
     }
   ],
   "quiz": [

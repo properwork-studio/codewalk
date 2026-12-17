@@ -1,0 +1,11 @@
+{
+  "active": true,
+  "walkPath": "/elsewhere/tour.codewalk.json",
+  "walkTitle": "範例導讀",
+  "stepIndex": 0,
+  "stepTitle": "為什麼驗證放在這裡",
+  "file": "src/viewProvider.ts",
+  "startLine": 45,
+  "endLine": 52,
+  "anchorStatus": "unanchored"
+}

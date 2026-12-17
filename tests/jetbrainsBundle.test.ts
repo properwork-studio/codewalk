@@ -28,6 +28,7 @@ const SHARED_KEYS: TranslationKey[] = [
   'host.noWorkspace',
   'host.fileNotFound',
   'host.invalidWalkPath',
+  'mcp.anotherWindowServing',
   'askAgent.promptIntro',
   'askAgent.promptLocation',
   'askAgent.promptFileRef',

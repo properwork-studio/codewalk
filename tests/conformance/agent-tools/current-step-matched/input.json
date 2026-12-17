@@ -1,0 +1,10 @@
+{
+  "tool": "current_step",
+  "active": true,
+  "walkPath": "/repo/.codewalk/tour.codewalk.json",
+  "workspaceRoot": "/repo",
+  "stepIndex": 0,
+  "stepStatus": {
+    "kind": "matched"
+  }
+}

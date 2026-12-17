@@ -1,0 +1,14 @@
+{
+  "tool": "list_walks",
+  "workspaceRoot": "/repo",
+  "files": [
+    {
+      "path": "/repo/.codewalk/a.codewalk.json",
+      "title": "導讀 A"
+    },
+    {
+      "path": "/repo/.codewalk/nested/b.codewalk.json",
+      "title": "Walk B"
+    }
+  ]
+}

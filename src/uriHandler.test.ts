@@ -38,6 +38,23 @@ describe('parseOpenUri', () => {
       walk: 'tour.codewalk.json',
     });
   });
+
+  it('step 只接受十進位數字:空值、指數、十六進位都忽略(與 JetBrains 版同一套規則)', () => {
+    for (const step of ['', '1e1', '0x10', ' 6']) {
+      expect(parseOpenUri({ path: '/open', query: `walk=t.codewalk.json&step=${step}` }), step).toEqual({
+        walk: 't.codewalk.json',
+      });
+    }
+  });
+
+  it('帶 JetBrains 版用的 project 參數時照常解析,不受影響', () => {
+    expect(
+      parseOpenUri({
+        path: '/open',
+        query: 'walk=tour.codewalk.json&step=2&project=%2FUsers%2Freader%2Frepo',
+      }),
+    ).toEqual({ walk: 'tour.codewalk.json', stepIndex: 2 });
+  });
 });
 
 describe('createUriHandler', () => {

@@ -13,17 +13,20 @@ export interface OpenUriLike {
   query: string;
 }
 
-/** 解析出的 `open` 請求;`uri.path` 不是 `/open` 或缺少 `walk` 參數時為 `null`。 */
+/**
+ * 解析出的 `open` 請求;`uri.path` 不是 `/open` 或缺少 `walk` 參數時為 `null`。
+ * 其他參數(例如 JetBrains 版用來指定專案的 `project`)一律忽略。規則與 JetBrains 版
+ * `OpenUri.kt` 相同,由 `tests/conformance/open-uri/` 鎖住。
+ */
 export function parseOpenUri(uri: OpenUriLike): { walk: string; stepIndex?: number } | null {
   if (uri.path !== '/open') return null;
   const params = new URLSearchParams(uri.query);
   const walk = params.get('walk');
   if (!walk) return null;
   const stepParam = params.get('step');
-  if (stepParam === null) return { walk };
-  const stepIndex = Number(stepParam);
-  if (!Number.isInteger(stepIndex) || stepIndex < 0) return { walk };
-  return { walk, stepIndex };
+  // 只認十進位數字:`Number()` 會把空字串、`1e1`、`0x10` 也當成整數,JetBrains 版不必模仿這些 JS 特例
+  if (stepParam === null || !/^\d+$/.test(stepParam)) return { walk };
+  return { walk, stepIndex: Number(stepParam) };
 }
 
 /** 註冊給 `vscode.window.registerUriHandler` 的 handler 物件。 */
