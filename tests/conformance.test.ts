@@ -3,7 +3,7 @@
  * 函式並與 expected 比對。JetBrains 版的 `ConformanceTest.kt` 跑同一組 case,
  * 兩邊都綠才代表兩份 host 實作行為一致(add-jetbrains-player-core design.md 決策 9)。
  *
- * 改到 schema/錨驗證/snippet 預覽/ask-agent prompt/語言判定/自檢判定/探索檔路徑/MCP 工具回傳形狀/URI 解析/workspace 邊界的行為時,必須新增
+ * 改到 schema/錨驗證/snippet 預覽/ask-agent prompt/語言判定/自檢判定/探索檔路徑/MCP 工具回傳形狀/URI 解析/workspace 邊界、終端機文字清理的行為時,必須新增
  * 或更新 fixture(`scripts/gen-conformance-fixtures.ts`),不能只改這裡的斷言。
  */
 
@@ -13,6 +13,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { resolveLocale, setLocale } from '../shared/i18n';
 import { detectLanguage } from '../shared/language';
 import { resolvePassThreshold, scoreQuiz, validateCodewalk, type CodewalkFile } from '../shared/schema';
+import { sanitizeForTerminal, toSingleLine } from '../shared/terminalText';
 import { buildAgentWalkList } from '../src/agentWalkList';
 import { buildAnchorReport } from '../src/anchorCheck';
 import { buildAskAgentPrompt } from '../src/askAgentPrompt';
@@ -169,6 +170,16 @@ describe('conformance: workspace-path', () => {
     const dir = join(ROOT, 'workspace-path', name);
     const { root, file } = readJson(join(dir, 'input.json'));
     expect({ resolved: resolveInWorkspace(root, file) }).toEqual(readJson(join(dir, 'expected.json')));
+  });
+});
+
+describe('conformance: terminal-text', () => {
+  it.each(caseDirs('terminal-text'))('%s', (name) => {
+    const dir = join(ROOT, 'terminal-text', name);
+    const { text } = readJson(join(dir, 'input.json'));
+    expect({ sanitized: sanitizeForTerminal(text), singleLine: toSingleLine(text) }).toEqual(
+      readJson(join(dir, 'expected.json')),
+    );
   });
 });
 

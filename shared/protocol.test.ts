@@ -97,11 +97,15 @@ describe('parseWebviewToHostMessage', () => {
   });
 
   it('parses an askAgent message without selection', () => {
-    expect(parseWebviewToHostMessage({ type: 'askAgent', destination: 'chat' })).toEqual({
+    expect(parseWebviewToHostMessage({ type: 'askAgent', destination: 'target' })).toEqual({
       type: 'askAgent',
-      destination: 'chat',
+      destination: 'target',
       selection: undefined,
     });
+  });
+
+  it("rejects the pre-ask-agent-targets destination 'chat'", () => {
+    expect(parseWebviewToHostMessage({ type: 'askAgent', destination: 'chat' })).toBeNull();
   });
 
   it('parses an askAgent message with selection', () => {
@@ -120,7 +124,7 @@ describe('parseWebviewToHostMessage', () => {
   });
 
   it('rejects askAgent with a non-string selection', () => {
-    expect(parseWebviewToHostMessage({ type: 'askAgent', destination: 'chat', selection: 42 })).toBeNull();
+    expect(parseWebviewToHostMessage({ type: 'askAgent', destination: 'target', selection: 42 })).toBeNull();
   });
 
   it('rejects an unknown message type', () => {

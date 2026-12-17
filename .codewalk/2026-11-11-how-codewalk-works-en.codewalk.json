@@ -28,8 +28,8 @@
     {
       "title": "Host and panel only talk through messages",
       "file": "shared/protocol.ts",
-      "startLine": 136,
-      "endLine": 150,
+      "startLine": 159,
+      "endLine": 173,
       "narration": "The side panel is a sandboxed web page; it can't open files or touch the editor. So the two halves talk through typed messages defined in this one file.\n\nThe host is the source of truth: it decides which step you're on and sends `stepChanged`; the panel just renders.",
       "terms": [
         {

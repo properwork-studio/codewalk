@@ -99,15 +99,38 @@ export function effectiveLineRange(
 /**
  * 讀者觸發「把這一步交給 AI」時選擇的出口。兩者產生完全相同的提問內容,
  * 差別只在送到哪(ask-agent capability「把當前步驟交給 AI 助手的入口」)。
+ * `'target'` 指讀者在編輯器設定中選定的送出目標,實際送去哪由 host 決定——
+ * webview 不知道、也不需要知道(ask-agent-targets design.md 決策 2)。
  */
-export type AskAgentDestination = 'chat' | 'clipboard';
+export type AskAgentDestination = 'target' | 'clipboard';
 
 /**
- * `askAgent` 訊息實際發生的結果,決定 webview 該顯示什麼回饋。`chatUnavailable`
- * 與 `failed` 是兩種不同的降級:前者已改寫剪貼簿成功,後者連剪貼簿都失敗
- * (design.md 決策 6)。
+ * 讀者設定的送出目標種類,由 host 以 `askAgentTarget` 告知 webview,webview 只拿它
+ * 組按鈕文字。`clipboard` 是 JetBrains 版的預設;VS Code 版的設定沒有這個值,
+ * 因為「複製提問」按鈕本來就在旁邊(ask-agent-targets design.md 決策 1、3)。
  */
-export type AskAgentOutcome = 'chat' | 'clipboard' | 'chatUnavailable' | 'failed';
+export type AskAgentTargetKind = 'chat' | 'terminal' | 'clipboard' | 'command';
+
+/**
+ * `askAgent` 訊息實際發生的結果,決定 webview 該顯示什麼回饋(ask-agent-targets
+ * design.md 決策 2):
+ *
+ * - `delivered`:已填入 Chat 或寫入終端機。
+ * - `commandOpened`:已複製並開啟 IDE 命令/action,讀者要自己貼上。
+ * - `clipboard`:讀者本來就選剪貼簿(「複製提問」或剪貼簿目標)。
+ * - `fallback`:送出目標無法交付,已改寫剪貼簿;原因見 {@link AskAgentFallbackReason}。
+ * - `failed`:連剪貼簿都寫不進去。
+ *
+ * `fallback` 與 `failed` 必須分開:前者讀者手上已有提問,後者沒有。
+ */
+export type AskAgentOutcome = 'delivered' | 'commandOpened' | 'clipboard' | 'fallback' | 'failed';
+
+/**
+ * `fallback` 的原因,webview 依此選說明文字——spec 要求退回剪貼簿時講明原因,
+ * 不能只說「已複製」。
+ */
+export type AskAgentFallbackReason =
+  'chatUnavailable' | 'noTerminal' | 'pasteUnsafe' | 'commandNotFound' | 'commandFailed';
 
 /** VS Code 主題 JSON 的 tokenColors 條目;scope 可以是單一字串或字串陣列。 */
 export interface ThemeTokenColorRule {
@@ -174,11 +197,21 @@ export type HostToWebviewMessage =
       snippetPreviews: SnippetPreviewResult[];
     }
   /**
-   * 對 `askAgent` 的結果回報。**送進 chat 失敗而退回剪貼簿時,webview 不能
+   * 對 `askAgent` 的結果回報。**送出目標失敗而退回剪貼簿時,webview 不能
    * 樂觀地顯示「已送出」**——那是靜默且誤導的失敗(design.md 決策 6),
    * 所以這則訊息一律等 host 端動作完成才送出,不是意圖的鏡射。
+   *
+   * `reason` 只在 `fallback` 時帶;`name` 只在 `commandOpened`、`commandNotFound`、
+   * `commandFailed` 且 host 知道命令名稱時帶,是外部文字,webview 原樣顯示不翻譯。
    */
-  | { type: 'askAgentResult'; outcome: AskAgentOutcome };
+  | { type: 'askAgentResult'; outcome: AskAgentOutcome; reason?: AskAgentFallbackReason; name?: string }
+  /**
+   * 目前的送出目標,讓 webview 組出「送進終端機」這類按鈕文字。host 在
+   * webviewReady 後送一次、讀者改設定時再送;webview 收到前一律當作 `chat`
+   * (ask-agent-targets design.md 決策 1)。`name` 是外部文字(IDE action 的顯示
+   * 名稱或讀者自訂的標籤),只對 `command` 有意義。
+   */
+  | { type: 'askAgentTarget'; kind: AskAgentTargetKind; name?: string };
 
 /**
  * webview → host。一律經 {@link parseWebviewToHostMessage} 驗證後才處理。
@@ -266,7 +299,7 @@ export function parseWebviewToHostMessage(data: unknown): WebviewToHostMessage |
       return { type: 'copyRegenerateHint' };
     case 'askAgent': {
       const destination = d.destination;
-      if (destination !== 'chat' && destination !== 'clipboard') return null;
+      if (destination !== 'target' && destination !== 'clipboard') return null;
       const selection = d.selection;
       if (selection !== undefined && typeof selection !== 'string') return null;
       return { type: 'askAgent', destination, selection };

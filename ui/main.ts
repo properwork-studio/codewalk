@@ -35,7 +35,12 @@ import {
   renderQuiz,
   renderQuizResult,
   renderWalking,
+  askAgentFeedbackFromResult,
+  askAgentTargetIcon,
+  askAgentTargetLabel,
+  isTransientAskAgentFeedback,
   type AskAgentFeedback,
+  type AskAgentTargetInfo,
 } from './render';
 
 declare function acquireVsCodeApi(): {
@@ -183,6 +188,7 @@ function render(): void {
         isStepTransition,
         snippetPreviews,
         askAgentFeedback,
+        askAgentTarget,
       ),
     );
   } else if (current.screen === 'quiz') {
@@ -396,20 +402,28 @@ window.addEventListener('message', (event: MessageEvent<HostToWebviewMessage>) =
     case 'stepJumpError':
       stepJumpError = msg.message;
       break;
-    case 'askAgentResult':
+    case 'askAgentResult': {
       clearAskAgentFeedback();
-      if (msg.outcome === 'clipboard') {
-        askAgentFeedback = 'copied';
-        // 「已複製」是暫時性的按鈕文字變化,不是恆常狀態——與 stepJumpError
-        // 這類要等到換步驟才清除的錯誤不同,靠計時器自己收尾。
-        askAgentFeedbackTimer = setTimeout(() => {
-          askAgentFeedback = null;
-          askAgentFeedbackTimer = null;
-          if (current.screen === 'walking') render();
-        }, 1500);
-      } else if (msg.outcome === 'chatUnavailable' || msg.outcome === 'failed') {
-        askAgentFeedback = msg.outcome;
+      const feedback = askAgentFeedbackFromResult(msg);
+      askAgentFeedback = feedback;
+      if (isTransientAskAgentFeedback(feedback)) {
+        // 「已複製」「已送出」這類是暫時性的變化,不是恆常狀態——與 stepJumpError
+        // 這類要等到換步驟才清除的錯誤不同,靠計時器自己收尾。「已複製並開啟」
+        // 是一整句要讀者照做的提示,停留久一點。
+        askAgentFeedbackTimer = setTimeout(
+          () => {
+            askAgentFeedback = null;
+            askAgentFeedbackTimer = null;
+            if (current.screen === 'walking') render();
+          },
+          feedback.kind === 'commandOpened' ? 5000 : 1500,
+        );
       }
+      break;
+    }
+    case 'askAgentTarget':
+      askAgentTarget = { kind: msg.kind, name: msg.name };
+      updateAskAgentPopupLabel();
       break;
     case 'themeChanged':
       // applyEditorTheme() 是非同步(loadTheme 要等 Shiki 內部處理完成),下面的
@@ -486,6 +500,10 @@ let currentSelection: string | undefined;
 let askAgentFeedback: AskAgentFeedback | null = null;
 let askAgentFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
 let askAgentPopup: HTMLElement | null = null;
+let askAgentPopupTargetIcon: HTMLElement | null = null;
+let askAgentPopupTargetLabel: HTMLElement | null = null;
+// host 送 askAgentTarget 之前一律當作 chat(ask-agent-targets design.md 決策 1)。
+let askAgentTarget: AskAgentTargetInfo = { kind: 'chat' };
 
 function clearAskAgentFeedback(): void {
   askAgentFeedback = null;
@@ -514,15 +532,17 @@ function ensureAskAgentPopup(): HTMLElement {
   // 徹底避開這個衝突。
   popup.style.display = 'none';
 
-  const chatButton = el('button');
-  chatButton.type = 'button';
-  chatButton.appendChild(icon('comment-discussion'));
-  chatButton.appendChild(el('span', undefined, t('askAgent.sendToChat')));
-  chatButton.addEventListener('click', () => {
-    onAskAgent('chat');
+  const targetButton = el('button');
+  targetButton.type = 'button';
+  askAgentPopupTargetIcon = el('span');
+  askAgentPopupTargetLabel = el('span');
+  targetButton.appendChild(askAgentPopupTargetIcon);
+  targetButton.appendChild(askAgentPopupTargetLabel);
+  targetButton.addEventListener('click', () => {
+    onAskAgent('target');
     hideAskAgentPopup();
   });
-  popup.appendChild(chatButton);
+  popup.appendChild(targetButton);
 
   const copyButton = el('button');
   copyButton.type = 'button';
@@ -536,7 +556,20 @@ function ensureAskAgentPopup(): HTMLElement {
 
   document.body.appendChild(popup);
   askAgentPopup = popup;
+  updateAskAgentPopupLabel();
   return popup;
+}
+
+/**
+ * 浮出入口只建一次、不隨 render() 重建,送出目標變了要自己補上新文字,
+ * 否則會和常駐入口的按鈕文字不一致。
+ */
+function updateAskAgentPopupLabel(): void {
+  if (!askAgentPopupTargetIcon || !askAgentPopupTargetLabel) return;
+  askAgentPopupTargetIcon.replaceWith(
+    (askAgentPopupTargetIcon = icon(askAgentTargetIcon(askAgentTarget.kind))),
+  );
+  askAgentPopupTargetLabel.textContent = askAgentTargetLabel(askAgentTarget);
 }
 
 function hideAskAgentPopup(): void {

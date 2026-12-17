@@ -1,0 +1,7 @@
+<!-- Terminal plugin 啟用時才載入:送進終端機的實作(ask-agent-targets design.md 決策 4)。 -->
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceInterface="com.properworkstudio.codewalk.askagent.TerminalDelivery"
+                            serviceImplementation="com.properworkstudio.codewalk.askagent.IdeTerminalDelivery"/>
+    </extensions>
+</idea-plugin>

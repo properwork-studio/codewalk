@@ -8,6 +8,9 @@ import {
   effectiveLineRange,
   type AnchorStatus,
   type AskAgentDestination,
+  type AskAgentFallbackReason,
+  type AskAgentTargetKind,
+  type HostToWebviewMessage,
   type SnippetPreviewResult,
 } from '../../shared/protocol';
 import type { CodewalkStep } from '../../shared/schema';
@@ -17,12 +20,72 @@ import { el, icon } from './dom';
 import { renderItems, renderSnippetCode, renderStaleLabel } from './items';
 
 /**
- * `askAgentResult` 的結果整理成畫面要呈現的回饋。`'copied'` 對應 outcome
- * `'clipboard'`——複製成功時按鈕文字暫時變化,不需要獨立橫幅
- * (design.md 決策 6)。outcome `'chat'` 不產生回饋:chat 面板自己跳出來
- * 就是回饋。
+ * `askAgentResult` 的結果整理成畫面要呈現的回饋(ask-agent-targets design.md 決策 2):
+ *
+ * - `copied`、`delivered`:對應按鈕的文字暫時變化,不需要獨立橫幅。
+ * - `commandOpened`:暫時性的提示,請讀者自己貼上。
+ * - `fallback`、`failed`:警示區塊,保留到換步驟——讀者得知道提問沒送到目標。
  */
-export type AskAgentFeedback = 'copied' | 'chatUnavailable' | 'failed';
+export type AskAgentFeedback =
+  | { kind: 'copied' }
+  | { kind: 'delivered' }
+  | { kind: 'commandOpened'; name?: string }
+  | { kind: 'fallback'; reason?: AskAgentFallbackReason; name?: string }
+  | { kind: 'failed' };
+
+/** host 告知的送出目標;webview 收到 `askAgentTarget` 之前一律視為 `{ kind: 'chat' }`。 */
+export interface AskAgentTargetInfo {
+  kind: AskAgentTargetKind;
+  /** 外部文字(IDE action 顯示名稱或讀者自訂標籤),原樣顯示不翻譯。 */
+  name?: string;
+}
+
+/** 空字串或全空白的名稱等同沒給——不然按鈕會變成「送進 」。 */
+function presentName(name: string | undefined): string | undefined {
+  return name !== undefined && name.trim().length > 0 ? name : undefined;
+}
+
+/**
+ * 送出目標按鈕的文字。常駐入口與框選後浮出的入口共用,兩處的文字才不會不一致
+ * (ask-agent capability「把當前步驟交給 AI 助手的入口」)。
+ */
+export function askAgentTargetLabel(target: AskAgentTargetInfo): string {
+  switch (target.kind) {
+    case 'chat':
+      return t('askAgent.sendToChat');
+    case 'terminal':
+      return t('askAgent.sendToTerminal');
+    case 'clipboard':
+      return t('askAgent.sendToClipboard');
+    case 'command': {
+      const name = presentName(target.name);
+      return name ? t('askAgent.sendToNamed', { name }) : t('askAgent.sendToCommand');
+    }
+  }
+}
+
+/** 把 host 回報的交付結果轉成畫面回饋;純函式,讓 `ui/main.ts` 只負責計時與重繪。 */
+export function askAgentFeedbackFromResult(
+  msg: Extract<HostToWebviewMessage, { type: 'askAgentResult' }>,
+): AskAgentFeedback {
+  switch (msg.outcome) {
+    case 'delivered':
+      return { kind: 'delivered' };
+    case 'commandOpened':
+      return { kind: 'commandOpened', name: presentName(msg.name) };
+    case 'clipboard':
+      return { kind: 'copied' };
+    case 'fallback':
+      return { kind: 'fallback', reason: msg.reason, name: presentName(msg.name) };
+    case 'failed':
+      return { kind: 'failed' };
+  }
+}
+
+/** 暫時性回饋要靠計時器自己收尾;警示類則保留到換步驟。 */
+export function isTransientAskAgentFeedback(feedback: AskAgentFeedback): boolean {
+  return feedback.kind === 'copied' || feedback.kind === 'delivered' || feedback.kind === 'commandOpened';
+}
 
 /** 走讀畫面各項互動的回呼;由 `ui/main.ts` 提供,一律轉成送往 host 的訊息。 */
 export interface WalkingHandlers {
@@ -90,27 +153,47 @@ function renderStepStaleBlock(
   return container;
 }
 
+const TARGET_ICONS: Record<AskAgentTargetKind, string> = {
+  chat: 'comment-discussion',
+  terminal: 'terminal',
+  clipboard: 'clippy',
+  command: 'link-external',
+};
+
+/** 送出目標按鈕的 codicon 名稱;純裝飾,文字才是主要資訊。常駐與浮出入口共用。 */
+export function askAgentTargetIcon(kind: AskAgentTargetKind): string {
+  return TARGET_ICONS[kind];
+}
+
 /**
  * 常駐的「問 AI」入口:與 `codewalk-reveal-step` 並列成一組步驟動作
- * (design.md 決策 8)。`aria-live` 讓複製成功的文字變化被螢幕閱讀器唸出。
+ * (design.md 決策 8)。`aria-live` 讓按鈕文字的暫時變化被螢幕閱讀器唸出。
  */
 function renderAskAgentActions(
   onAskAgent: (destination: AskAgentDestination) => void,
   feedback: AskAgentFeedback | null,
+  target: AskAgentTargetInfo,
 ): HTMLElement {
   const group = el('div', 'codewalk-ask-agent-actions');
 
-  const chatButton = el('button', 'codewalk-ask-agent-chat');
-  chatButton.appendChild(icon('comment-discussion'));
-  chatButton.appendChild(el('span', undefined, t('askAgent.sendToChat')));
-  chatButton.addEventListener('click', () => onAskAgent('chat'));
-  group.appendChild(chatButton);
+  const targetButton = el('button', 'codewalk-ask-agent-chat');
+  targetButton.setAttribute('aria-live', 'polite');
+  targetButton.appendChild(icon(askAgentTargetIcon(target.kind)));
+  targetButton.appendChild(
+    el(
+      'span',
+      undefined,
+      feedback?.kind === 'delivered' ? t('askAgent.delivered') : askAgentTargetLabel(target),
+    ),
+  );
+  targetButton.addEventListener('click', () => onAskAgent('target'));
+  group.appendChild(targetButton);
 
   const copyButton = el('button', 'codewalk-ask-agent-copy');
   copyButton.setAttribute('aria-live', 'polite');
   copyButton.appendChild(icon('copy'));
   copyButton.appendChild(
-    el('span', undefined, feedback === 'copied' ? t('askAgent.copied') : t('askAgent.copyPrompt')),
+    el('span', undefined, feedback?.kind === 'copied' ? t('askAgent.copied') : t('askAgent.copyPrompt')),
   );
   copyButton.addEventListener('click', () => onAskAgent('clipboard'));
   group.appendChild(copyButton);
@@ -118,18 +201,49 @@ function renderAskAgentActions(
   return group;
 }
 
-/** Chat 不可用或連剪貼簿都失敗時的警示——沿用既有 `.codewalk-warning` 樣式(design.md Open Question 2)。 */
-function renderAskAgentWarning(feedback: 'chatUnavailable' | 'failed'): HTMLElement {
+/** 退回剪貼簿的說明;spec 要求講明原因,不能只說「已複製」。 */
+function fallbackText(reason: AskAgentFallbackReason | undefined, name: string | undefined): string {
+  switch (reason) {
+    case 'chatUnavailable':
+      return t('askAgent.chatUnavailable');
+    case 'noTerminal':
+      return t('askAgent.noTerminal');
+    case 'pasteUnsafe':
+      return t('askAgent.pasteUnsafe');
+    case 'commandNotFound':
+      return name ? t('askAgent.commandNotFound', { name }) : t('askAgent.commandNotFoundUnnamed');
+    case 'commandFailed':
+      return name ? t('askAgent.commandFailed', { name }) : t('askAgent.commandFailedUnnamed');
+    case undefined:
+      return t('askAgent.fallback');
+  }
+}
+
+/** 退回剪貼簿或連剪貼簿都失敗時的警示——沿用既有 `.codewalk-warning` 樣式(design.md Open Question 2)。 */
+function renderAskAgentWarning(
+  feedback: Extract<AskAgentFeedback, { kind: 'fallback' | 'failed' }>,
+): HTMLElement {
   const warning = el('div', 'codewalk-warning');
   warning.appendChild(icon('warning'));
   warning.appendChild(
     el(
       'span',
       undefined,
-      feedback === 'chatUnavailable' ? t('askAgent.chatUnavailable') : t('askAgent.failed'),
+      feedback.kind === 'fallback' ? fallbackText(feedback.reason, feedback.name) : t('askAgent.failed'),
     ),
   );
   return warning;
+}
+
+/** 「已複製並開啟」的暫時提示;`role="status"` 讓螢幕閱讀器唸出又不打斷讀者。 */
+function renderCommandOpenedNotice(name: string | undefined): HTMLElement {
+  const notice = el(
+    'p',
+    'codewalk-hint',
+    name ? t('askAgent.commandOpened', { name }) : t('askAgent.commandOpenedUnnamed'),
+  );
+  notice.setAttribute('role', 'status');
+  return notice;
 }
 
 function createStepDots(current: number, total: number): HTMLElement {
@@ -157,6 +271,7 @@ function createStepDots(current: number, total: number): HTMLElement {
  * @param snippetPreviews - 目前步驟的 snippet 內容;切換步驟後、新內容送達前
  * 會是空陣列,此時 snippet 只顯示標題列
  * @param askAgentFeedback - 最近一次「問 AI」動作的結果,`null` 代表沒有要顯示的回饋
+ * @param askAgentTarget - host 告知的送出目標,決定送出按鈕的文字
  */
 export function renderWalking(
   state: WalkingState,
@@ -165,6 +280,7 @@ export function renderWalking(
   animateStepChange = true,
   snippetPreviews: SnippetPreviewResult[] = [],
   askAgentFeedback: AskAgentFeedback | null = null,
+  askAgentTarget: AskAgentTargetInfo = { kind: 'chat' },
 ): HTMLElement {
   const step = state.walk.steps[state.stepIndex];
   const stepReport = state.anchorReport.steps[state.stepIndex] ?? {
@@ -231,12 +347,12 @@ export function renderWalking(
   // 並列成一組步驟動作(design.md 決策 8)。
   const stepActions = el('div', 'codewalk-step-actions');
   stepActions.appendChild(revealButton);
-  stepActions.appendChild(
-    renderAskAgentActions(handlers.onAskAgent, askAgentFeedback === 'copied' ? 'copied' : null),
-  );
+  stepActions.appendChild(renderAskAgentActions(handlers.onAskAgent, askAgentFeedback, askAgentTarget));
   container.appendChild(stepActions);
 
-  if (askAgentFeedback === 'chatUnavailable' || askAgentFeedback === 'failed') {
+  if (askAgentFeedback?.kind === 'commandOpened') {
+    container.appendChild(renderCommandOpenedNotice(askAgentFeedback.name));
+  } else if (askAgentFeedback?.kind === 'fallback' || askAgentFeedback?.kind === 'failed') {
     container.appendChild(renderAskAgentWarning(askAgentFeedback));
   }
 

@@ -39,6 +39,8 @@ dependencies {
         intellijIdeaCommunity(providers.gradleProperty("platformVersion"))
         // Maven 版的 IDE(runPyCharm)不附執行環境;指定含 JCEF 的 JetBrains Runtime,面板才顯示得出來
         jetbrainsRuntime()
+        // 送進終端機用;plugin.xml 以選用依賴宣告,實作只在 codewalk-terminal.xml 註冊
+        bundledPlugin("org.jetbrains.plugins.terminal")
         testFramework(TestFrameworkType.Platform)
     }
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
@@ -75,6 +77,12 @@ intellijPlatformTesting {
             version = providers.gradleProperty("pyCharmVersion")
             // PyCharm 已合併成單一產品,產品 API 查不到舊版 Community 安裝檔,改取 Maven 上的發行版
             useInstaller = false
+        }
+        // 在 2025.2 驗證 reworked terminal 的終端機交付(ask-agent-targets Spike S3、8.3、9.3)。
+        // ./gradlew runIde2025 --args=<專案路徑>
+        register("runIde2025") {
+            type = IntelliJPlatformType.IntellijIdeaCommunity
+            version = providers.gradleProperty("reworkedTerminalIdeVersion")
         }
     }
 }

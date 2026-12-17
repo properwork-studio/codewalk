@@ -28,8 +28,8 @@
     {
       "title": "host 和面板之間只靠訊息溝通",
       "file": "shared/protocol.ts",
-      "startLine": 136,
-      "endLine": 150,
+      "startLine": 159,
+      "endLine": 173,
       "narration": "側邊面板是一個沙盒網頁,不能開檔,也碰不到編輯器。所以兩邊只能透過這個檔案定義的型別化訊息溝通。\n\n狀態以 host 為準:現在在第幾步由 host 決定,再送出 `stepChanged`,面板只負責畫出來。",
       "terms": [
         {

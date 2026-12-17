@@ -4,12 +4,18 @@ import {
   parseWebviewToHostMessage,
   type AnchorReport,
   type AskAgentDestination,
-  type AskAgentOutcome,
   type HostToWebviewMessage,
 } from '../shared/protocol';
 import { scoreQuiz, type CodewalkFile } from '../shared/schema';
 import { buildAnchorReport, effectiveLineRange, emptyAnchorReport, jumpModeFor } from './anchorCheck';
 import { buildAskAgentPrompt } from './askAgentPrompt';
+import {
+  askAgentTargetMessage,
+  deliverAskAgent,
+  resolveAskAgentTarget,
+  type AskAgentHost,
+  type ResolvedAskAgentTarget,
+} from './askAgentTarget';
 import { AttemptStore } from './attemptStore';
 import { buildCurrentStepSnapshot, type CurrentStepSnapshot } from './currentStepSnapshot';
 import { jumpToStep } from './fileJump';
@@ -48,7 +54,7 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
    * Chat 面板在這個 VS Code session 裡是否已經被開啟過。第一次冷啟動時,
    * `workbench.action.chat.open` 的 Promise 常常在 Chat 自己的 webview 真正
    * 掛載完成前就 resolve,導致 `query` 被吃掉(讀者要點兩次才生效)——見
-   * `handleAskAgent()` 的補送邏輯。
+   * `openChat()` 的補送邏輯。
    */
   private chatWarmedUp = false;
   /**
@@ -86,7 +92,14 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
     // 不重建整個 webview.html——避免像舊版 snippetTheme 設定那樣把讀者彈回
     // 導讀列表畫面(design.md 決策 3、tasks.md 3.1)。
     const themeListener = vscode.window.onDidChangeActiveColorTheme(() => this.sendTheme());
-    webviewView.onDidDispose(() => themeListener.dispose());
+    // 改設定後不需重新載入,按鈕文字立即跟著變(ask-agent capability「讀者可設定送出目標」)
+    const configListener = vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('codewalk.askAgent')) this.sendAskAgentTarget();
+    });
+    webviewView.onDidDispose(() => {
+      themeListener.dispose();
+      configListener.dispose();
+    });
   }
 
   /** `codewalk.nextStep` 指令的處理常式(面板未取得焦點時仍可用的快捷鍵路徑)。 */
@@ -172,6 +185,7 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
     switch (msg.type) {
       case 'webviewReady':
         await this.sendTheme();
+        this.sendAskAgentTarget();
         if (this.pendingOpenRequest) {
           const { path, stepIndex } = this.pendingOpenRequest;
           this.pendingOpenRequest = undefined;
@@ -247,11 +261,25 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
     await vscode.env.clipboard.writeText(hint);
   }
 
+  /** 讀者目前設定的送出目標;每次用到都重讀,設定變更不需要另外快取失效。 */
+  private askAgentTarget(): ResolvedAskAgentTarget {
+    const config = vscode.workspace.getConfiguration('codewalk.askAgent');
+    return resolveAskAgentTarget({
+      target: config.get('target'),
+      commandId: config.get('commandId'),
+      commandLabel: config.get('commandLabel'),
+    });
+  }
+
+  private sendAskAgentTarget(): void {
+    this.post(askAgentTargetMessage(this.askAgentTarget()));
+  }
+
   /**
-   * 把目前步驟(可選地帶框選文字)交給 AI 助手。`chat` 失敗時退回剪貼簿並回報
-   * `chatUnavailable`——webview 不能樂觀顯示「已送出」,那是靜默且誤導的失敗
-   * (design.md 決策 5、6,ask-agent capability「Chat 不可用時退回剪貼簿並明確
-   * 告知」)。
+   * 把目前步驟(可選地帶框選文字)交給 AI 助手。分派與退回剪貼簿的規則在
+   * `askAgentTarget.ts`;這裡只組提問、提供真實的編輯器操作,並把結果回報給
+   * webview——webview 不能樂觀顯示「已送出」,那是靜默且誤導的失敗
+   * (ask-agent capability「Chat 不可用時退回剪貼簿並明確告知」)。
    */
   private async handleAskAgent(destination: AskAgentDestination, selection?: string): Promise<void> {
     if (!this.currentWalk || !this.currentWalkPath) return;
@@ -264,50 +292,44 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
       stepStatus: status,
       selection,
     });
+    this.post(await deliverAskAgent(destination, this.askAgentTarget(), prompt, this.askAgentHost));
+  }
 
-    if (destination === 'clipboard') {
-      await this.writeAskAgentClipboard(prompt, 'clipboard');
-      return;
-    }
+  private readonly askAgentHost: AskAgentHost = {
+    writeClipboard: async (text) => {
+      await vscode.env.clipboard.writeText(text);
+    },
+    openChat: (prompt) => this.openChat(prompt),
+    activeTerminal: () => vscode.window.activeTerminal,
+    commandExists: async (id) => (await vscode.commands.getCommands(true)).includes(id),
+    executeCommand: async (id) => {
+      await vscode.commands.executeCommand(id);
+    },
+  };
 
-    try {
-      // isPartialQuery: true——只填入不代讀者送出。Cursor 本來就不自動送
-      // (即使支援此命令的版本也只填入),設 true 讓兩個編輯器行為一致
-      // (design.md 決策 4)。不預先用 getCommands() 偵測命令是否存在:
-      // 那只答得出「存不存在」,答不出「執行失敗」,try/catch 兩者都涵蓋
-      // (design.md 決策 5)。
+  /** 填入內建 Chat 的輸入框;編輯器沒有這個命令時 `executeCommand` 會拋錯,交由呼叫端退回剪貼簿。 */
+  private async openChat(prompt: string): Promise<void> {
+    // isPartialQuery: true——只填入不代讀者送出。Cursor 本來就不自動送
+    // (即使支援此命令的版本也只填入),設 true 讓兩個編輯器行為一致
+    // (design.md 決策 4)。不預先用 getCommands() 偵測命令是否存在:
+    // 那只答得出「存不存在」,答不出「執行失敗」,try/catch 兩者都涵蓋
+    // (design.md 決策 5)。
+    await vscode.commands.executeCommand('workbench.action.chat.open', {
+      query: prompt,
+      isPartialQuery: true,
+    });
+    if (!this.chatWarmedUp) {
+      this.chatWarmedUp = true;
+      // 冷啟動時 Chat 自己的 webview 常常還沒掛載完成,query 就被吃掉了
+      // (讀者要點兩次才生效,見手動驗證的實測結果)。只在這個 session 的
+      // 第一次補送一次;之後面板已經「熱」了,不再需要這個延遲。冷啟動
+      // 當下面板連可互動的輸入框都還沒掛出來,不會有「補送蓋掉讀者已輸入
+      // 內容」的風險。
+      await new Promise((resolve) => setTimeout(resolve, 400));
       await vscode.commands.executeCommand('workbench.action.chat.open', {
         query: prompt,
         isPartialQuery: true,
       });
-      if (!this.chatWarmedUp) {
-        this.chatWarmedUp = true;
-        // 冷啟動時 Chat 自己的 webview 常常還沒掛載完成,query 就被吃掉了
-        // (讀者要點兩次才生效,見手動驗證的實測結果)。只在這個 session 的
-        // 第一次補送一次;之後面板已經「熱」了,不再需要這個延遲。冷啟動
-        // 當下面板連可互動的輸入框都還沒掛出來,不會有「補送蓋掉讀者已輸入
-        // 內容」的風險。
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        await vscode.commands.executeCommand('workbench.action.chat.open', {
-          query: prompt,
-          isPartialQuery: true,
-        });
-      }
-      this.post({ type: 'askAgentResult', outcome: 'chat' });
-    } catch {
-      await this.writeAskAgentClipboard(prompt, 'chatUnavailable');
-    }
-  }
-
-  private async writeAskAgentClipboard(
-    prompt: string,
-    outcome: Extract<AskAgentOutcome, 'clipboard' | 'chatUnavailable'>,
-  ): Promise<void> {
-    try {
-      await vscode.env.clipboard.writeText(prompt);
-      this.post({ type: 'askAgentResult', outcome });
-    } catch {
-      this.post({ type: 'askAgentResult', outcome: 'failed' });
     }
   }
 

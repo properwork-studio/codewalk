@@ -19,7 +19,7 @@
 - snippet/diff 配色對應編輯器 color scheme(關鍵字、字串、註解、數字、型別、函式等),無對應類別用預設文字色,讀不到時依 IDE 深淺套用內建配色 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - 內嵌瀏覽器(JCEF)不可用時顯示原因與處理建議,不顯示空白面板 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - 介面語言跟隨 IDE 介面語言(中文語言包 → 繁中,其餘英文),動作名稱同樣雙語 → [spec](../../openspec/specs/interface-localization/spec.md)
-- ask-agent 在本版只走退回剪貼簿路徑(「Chat」按鈕複製後提示沒有可用的 Chat)→ [spec](../../openspec/specs/ask-agent/spec.md)
+- ask-agent 送出目標:Tools → CodeWalk 設定剪貼簿(預設)、終端機或 IDE action,所有專案視窗共用;未設定時第一次使用提示一次設定入口 → [spec](../../openspec/specs/ask-agent/spec.md)、[spec](../../openspec/specs/jetbrains-integration/spec.md)
 - URI 開啟:主要入口為 IDE 內建 server 的 `GET /api/codewalk/open?walk=…&step=…&project=…`(`curl` 一行即可,免裝 Toolbox),次要入口 `jetbrains://<product>/codewalk/open?…`;參數語意與 VS Code 版相同,面板未建立時請求不遺失 → [spec](../../openspec/specs/jetbrains-integration/spec.md)、[spec](../../openspec/specs/agent-bridge/spec.md)
 - 多專案路由:選填 `project` 指定目標專案;未帶時選有這份導讀的專案,多個都有時選最近聚焦的;找不到時以通知說明,不開新專案 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - MCP 查詢:每個專案一個 loopback server,提供與 VS Code 版相同的三個唯讀工具與探索檔位置;同一 repo 跨編輯器同開時先啟動的服務、後啟動的通知並讓位;啟動失敗不影響面板 → [spec](../../openspec/specs/jetbrains-integration/spec.md)、[spec](../../openspec/specs/agent-bridge/spec.md)
@@ -52,7 +52,6 @@
 
 ## 已知限制與技術債
 
-- 尚未支援可設定的 ask-agent 送出目標(另開 change `ask-agent-targets`)(2026-12-17 更新)
 - 同時執行多個 JetBrains IDE 行程時,URI 只會送到其中一個(內建 server 只有第一個在 63342,其餘 63343 起;`jetbrains://` 取決於作業系統綁定);收到的 IDE 沒開該專案時以通知告知,不會靜默失敗(2026-12-17)
 - `jetbrains-agent-bridge` 的實機驗證只在 IntelliJ IDEA 跑過,PyCharm 未測(2026-12-17)
 - 自檢結果選取後只開到導讀檔開頭,不跳到 JSON 路徑對應的位置;與 VS Code 版 Problems 面板的限制相同(2026-12-17)

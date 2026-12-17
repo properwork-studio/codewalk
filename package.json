@@ -86,7 +86,37 @@
         "title": "%command.selfCheckWalk.title%",
         "category": "CodeWalk"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "CodeWalk",
+      "properties": {
+        "codewalk.askAgent.target": {
+          "type": "string",
+          "enum": [
+            "chat",
+            "terminal",
+            "command"
+          ],
+          "enumDescriptions": [
+            "%config.askAgent.target.chat%",
+            "%config.askAgent.target.terminal%",
+            "%config.askAgent.target.command%"
+          ],
+          "default": "chat",
+          "markdownDescription": "%config.askAgent.target.description%"
+        },
+        "codewalk.askAgent.commandId": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%config.askAgent.commandId.description%"
+        },
+        "codewalk.askAgent.commandLabel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%config.askAgent.commandLabel.description%"
+        }
+      }
+    }
   },
   "scripts": {
     "watch": "node esbuild.js --watch",

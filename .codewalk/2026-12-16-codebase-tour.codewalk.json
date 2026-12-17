@@ -207,8 +207,8 @@
     {
       "title": "第 8 步:webview 的 HTML 是 host 手工組出來的(CSP 與 nonce)",
       "file": "src/viewProvider.ts",
-      "startLine": 502,
-      "endLine": 533,
+      "startLine": 524,
+      "endLine": 555,
       "narration": "面板裡的 HTML 沒有對應的 `.html` 檔,是這個字串樣板組出來的。三個非做不可的動作:\n\n1. **`asWebviewUri()`**:webview 在自己的沙箱裡,不能直接用檔案路徑。所有資源(js/css/字型)都得轉成特殊的 `vscode-webview://` URI,而且來源限定在 `localResourceRoots` 允許的目錄內(這裡只開放 `dist/`)。\n2. **CSP + nonce**:`default-src 'none'` 預設封死一切,再逐項開放。`script-src 'nonce-...'` 表示只有帶正確 nonce 屬性的 `<script>` 才准執行——nonce 每次載入重新亂數產生,注入進來的腳本猜不到,自然執行不了。\n3. **`<link>` 的順序是有意義的**。中間那段註解說明:codicon.css 用 `font` 這個 shorthand 設定 `.codicon` 的字級,跟 theme.css 的覆寫 selector specificity 打平——specificity 相同時 cascade 後者勝,所以 theme.css 必須排在後面,覆寫才生效。\n\n第 3 點是那種讀原始碼看不出來、只能靠註解留住的知識。這個 repo 到處都是這種註解,它們比程式碼本身更難重建。\n\n**第四個小動作**:`<html lang=\"${htmlLang}\">` 也在這裡決定。`getLocale()` 讀的是 `activate()` 第一行已經算好的語言,轉成語意正確的 HTML 語言標籤(`zh-Hant` 或 `en`)寫進標籤——webview 開機時再從 `document.documentElement.lang` 讀回同一個值,兩邊靠這一個字串同步,不需要額外的 postMessage 欄位。",
       "terms": [
         {
@@ -236,8 +236,8 @@
     {
       "title": "第 9 步:兩層之間唯一的管道——postMessage 協定",
       "file": "shared/protocol.ts",
-      "startLine": 136,
-      "endLine": 175,
+      "startLine": 159,
+      "endLine": 198,
       "narration": "extension host 與 webview 是兩個不同的執行環境:host 是 Node.js,能碰檔案系統與 VS Code API;webview 是沙箱裡的瀏覽器環境,只能做 DOM。**它們之間唯一的溝通方式是 `postMessage`**,而這個檔案就是那份協定的單一定義處。\n\n`HostToWebviewMessage` 這個聯集列出 host 能送的每一種訊息。值得注意的是它們攜帶的東西:\n\n- `walkLoaded` 一次帶齊 `walk` + `stepIndex` + `refDrifted` + `anchorReport` + `snippetPreviews`——**webview 拿到就能畫完整個畫面,不需要再往回問**\n- `walkRestored` 欄位跟 `walkLoaded` 完全一樣,卻是獨立的一種訊息。因為語意不同:一個是「讀者選了新導讀」(該跳轉編輯器),一個是「面板被重建了,把畫面還給你」(**不該**動編輯器)。同樣的資料、不同的意圖,分成兩種訊息比多加一個布林旗標清楚\n\n這種「一次送齊」的設計讓 webview 不需要任何非同步查詢,狀態更新是原子的:收到訊息 → 換掉狀態 → 重繪。",
       "terms": [
         {
@@ -254,8 +254,8 @@
           "kind": "snippet",
           "label": "webview → host 的訊息種類,以及 backToList 為何不能重用 webviewReady",
           "file": "shared/protocol.ts",
-          "startLine": 189,
-          "endLine": 222,
+          "startLine": 222,
+          "endLine": 255,
           "anchor": "export type WebviewToHostMessage =\n  /** webview 腳本啟動完成。host 回以主題、導讀列表,必要時回灌目前導讀。 */\n  | { type: 'webviewReady' }\n  /** 從列表選定一份導讀,從第一步開始。 */\n  | { type: 'selectWalkFile'; path: string }\n  | { type: 'nextStep' }\n  | { type: 'prevStep' }\n  /** 直接跳到指定步驟。也用於重播當前步驟的跳轉(取消 quiz、重走導讀、開啟失準檔案)。 */\n  | { type: 'jumpToStep'; stepIndex: number }\n  /** 送出 quiz 答案。未作答的題目以 -1 表示(見 shared/schema.ts 的 scoreQuiz)。 */\n  | { type: 'quizSubmitted'; answers: number[] }\n  /** 開啟外部連結。host 交給 VS Code 處理,webview 本身無法開啟瀏覽器。 */\n  | { type: 'openReference'; url: string }\n  /** 點擊 snippet 或 diff 的標題列,跳到它指向的位置。 */\n  | { type: 'jumpToSnippet'; stepIndex: number; itemIndex: number }\n  /** 清除某份導讀的 Quiz 作答紀錄。 */\n  | { type: 'clearAttempt'; path: string }\n  /** 把導讀的 regenerateHint 複製到剪貼簿。 */\n  | { type: 'copyRegenerateHint' }\n  /**\n   * 把目前步驟(可選地帶框選文字)交給 AI 助手。`selection` 省略代表問整步,\n   * 不另立布林欄位——意圖本來就是同一個,差別只在送到哪(design.md 決策 7)。\n   */\n  | { type: 'askAgent'; destination: AskAgentDestination; selection?: string }\n  /** 從列表接續上次的閱讀進度;與 selectWalkFile 的差別是起始步驟與不跳轉編輯器。 */\n  | { type: 'resumeWalk'; path: string }\n  /** 把編輯器帶回目前步驟的位置(面板按鈕或 Home 鍵)。 */\n  | { type: 'revealCurrentStep' }\n  /**\n   * 從走讀/quiz 結果畫面返回列表——與 webviewReady 分開,因為 host 用\n   * currentWalk 是否存在判斷「該不該回灌 walkRestored」(design.md 決策 1);\n   * 若沿用 webviewReady 讓 host 誤以為仍在同一份導讀,回列表會被立刻拉回去。\n   */\n  | { type: 'backToList' };"
         },
         {
@@ -268,8 +268,8 @@
     {
       "title": "第 10 步:host 不信任 webview 送來的任何東西",
       "file": "shared/protocol.ts",
-      "startLine": 238,
-      "endLine": 283,
+      "startLine": 271,
+      "endLine": 316,
       "narration": "上一步定義的 `WebviewToHostMessage` 是編譯期的型別。但 TypeScript 的型別編譯後就消失了——`onDidReceiveMessage` 實際收到的是 `unknown`。\n\n`parseWebviewToHostMessage()` 就是那道把 `unknown` 變回型別的關卡。它對 `d.type` 做 switch,每個分支**逐一檢查該訊息真正需要的欄位型別**,對不上就回傳 `null`,host 直接忽略。\n\n這不是形式主義。webview 裡跑的是任意 JavaScript,而導讀 JSON 可能來自別人的 repo——「host 一律不信任 webview」是這個架構的預設姿態,跟瀏覽器不信任前端送來的表單是同一個道理。\n\n注意每個分支的寫法:`typeof d.path === 'string' ? { type: 'selectWalkFile', path: d.path } : null`。它**重新建構**一個乾淨的物件,而不是把原始物件轉型後放行。這樣即使對方多送了欄位,也不會被夾帶進 host 的處理流程。",
       "items": [
         {
@@ -282,13 +282,13 @@
           "text": "目前 `openReference` 只檢查 `url` 是不是字串,實際的 http/https 判定發生在更上游(`schema.ts` 驗證 `reference.url`)與 `ui/markdown.ts` 的連結降級。若未來有其他管道能送出 `openReference`,這裡值得補一道 `isHttpUrl()`。"
         }
       ],
-      "anchor": "export function parseWebviewToHostMessage(data: unknown): WebviewToHostMessage | null {\n  if (typeof data !== 'object' || data === null) {\n    return null;\n  }\n  const d = data as Record<string, unknown>;\n\n  switch (d.type) {\n    case 'webviewReady':\n      return { type: 'webviewReady' };\n    case 'selectWalkFile':\n      return typeof d.path === 'string' ? { type: 'selectWalkFile', path: d.path } : null;\n    case 'nextStep':\n      return { type: 'nextStep' };\n    case 'prevStep':\n      return { type: 'prevStep' };\n    case 'jumpToStep':\n      return typeof d.stepIndex === 'number' ? { type: 'jumpToStep', stepIndex: d.stepIndex } : null;\n    case 'quizSubmitted':\n      return isStringArrayLike(d.answers) ? { type: 'quizSubmitted', answers: d.answers } : null;\n    case 'openReference':\n      return typeof d.url === 'string' ? { type: 'openReference', url: d.url } : null;\n    case 'jumpToSnippet':\n      return typeof d.stepIndex === 'number' && typeof d.itemIndex === 'number'\n        ? { type: 'jumpToSnippet', stepIndex: d.stepIndex, itemIndex: d.itemIndex }\n        : null;\n    case 'clearAttempt':\n      return typeof d.path === 'string' ? { type: 'clearAttempt', path: d.path } : null;\n    case 'copyRegenerateHint':\n      return { type: 'copyRegenerateHint' };\n    case 'askAgent': {\n      const destination = d.destination;\n      if (destination !== 'chat' && destination !== 'clipboard') return null;\n      const selection = d.selection;\n      if (selection !== undefined && typeof selection !== 'string') return null;\n      return { type: 'askAgent', destination, selection };\n    }\n    case 'resumeWalk':\n      return typeof d.path === 'string' ? { type: 'resumeWalk', path: d.path } : null;\n    case 'revealCurrentStep':\n      return { type: 'revealCurrentStep' };\n    case 'backToList':\n      return { type: 'backToList' };\n    default:\n      return null;\n  }\n}"
+      "anchor": "export function parseWebviewToHostMessage(data: unknown): WebviewToHostMessage | null {\n  if (typeof data !== 'object' || data === null) {\n    return null;\n  }\n  const d = data as Record<string, unknown>;\n\n  switch (d.type) {\n    case 'webviewReady':\n      return { type: 'webviewReady' };\n    case 'selectWalkFile':\n      return typeof d.path === 'string' ? { type: 'selectWalkFile', path: d.path } : null;\n    case 'nextStep':\n      return { type: 'nextStep' };\n    case 'prevStep':\n      return { type: 'prevStep' };\n    case 'jumpToStep':\n      return typeof d.stepIndex === 'number' ? { type: 'jumpToStep', stepIndex: d.stepIndex } : null;\n    case 'quizSubmitted':\n      return isStringArrayLike(d.answers) ? { type: 'quizSubmitted', answers: d.answers } : null;\n    case 'openReference':\n      return typeof d.url === 'string' ? { type: 'openReference', url: d.url } : null;\n    case 'jumpToSnippet':\n      return typeof d.stepIndex === 'number' && typeof d.itemIndex === 'number'\n        ? { type: 'jumpToSnippet', stepIndex: d.stepIndex, itemIndex: d.itemIndex }\n        : null;\n    case 'clearAttempt':\n      return typeof d.path === 'string' ? { type: 'clearAttempt', path: d.path } : null;\n    case 'copyRegenerateHint':\n      return { type: 'copyRegenerateHint' };\n    case 'askAgent': {\n      const destination = d.destination;\n      if (destination !== 'target' && destination !== 'clipboard') return null;\n      const selection = d.selection;\n      if (selection !== undefined && typeof selection !== 'string') return null;\n      return { type: 'askAgent', destination, selection };\n    }\n    case 'resumeWalk':\n      return typeof d.path === 'string' ? { type: 'resumeWalk', path: d.path } : null;\n    case 'revealCurrentStep':\n      return { type: 'revealCurrentStep' };\n    case 'backToList':\n      return { type: 'backToList' };\n    default:\n      return null;\n  }\n}"
     },
     {
       "title": "第 11 步:載入一份導讀時,host 做了哪五件事",
       "file": "src/viewProvider.ts",
-      "startLine": 398,
-      "endLine": 445,
+      "startLine": 420,
+      "endLine": 467,
       "narration": "`loadWalk()` 是整個 host 端最密集的一段。讀者點一份導讀,依序發生:\n\n1. **讀檔 + 驗證**——失敗就送 `loadError`,把所有錯誤用 `; ` 串起來給讀者看,流程到此為止\n2. **比對 ref 與 HEAD**——算出 `refDrifted`(第 12 步)\n3. **建錨驗證報告**——`buildAnchorReport()` 逐步檢查每個錨點是否還對得上(第 14、15 步)\n4. **決定起始步驟**——這裡是 `resume` 選項的分水嶺\n5. **一次送齊 `walkLoaded`**,然後(視情況)跳轉編輯器\n\n第 4、5 點的細節值得停一下。決定起始步驟的是這一行:\n\n`this.stepIndex = Math.min(Math.max(progress?.stepIndex ?? 0, 0), maxIndex);`\n\n它同時處理三件事:沒有進度就從 0 開始、進度不可能是負的、**進度不可能超過現有步數**。最後一項是真實會發生的情況——導讀重新產生後步驟變少,舊進度就會越界。用 clamp 一次擋掉,不需要特判。\n\n最後 `if (!options.resume)` 才跳轉編輯器。**接續閱讀不該擅自打開檔案**——讀者可能正在看別的東西,恢復閱讀位置是面板自己的事,不該動編輯器。這條規則在第 23 步的面板重建路徑上再次出現。",
       "terms": [
         {
@@ -301,9 +301,9 @@
           "kind": "snippet",
           "label": "handleMessage:webview 送來的每種訊息各自對應一個處理",
           "file": "src/viewProvider.ts",
-          "startLine": 168,
-          "endLine": 230,
-          "anchor": "  private async handleMessage(raw: unknown): Promise<void> {\n    const msg = parseWebviewToHostMessage(raw);\n    if (!msg) return;\n\n    switch (msg.type) {\n      case 'webviewReady':\n        await this.sendTheme();\n        if (this.pendingOpenRequest) {\n          const { path, stepIndex } = this.pendingOpenRequest;\n          this.pendingOpenRequest = undefined;\n          await this.loadWalk(path);\n          if (stepIndex !== undefined) await this.setStep(stepIndex);\n        } else if (this.pendingOpenError) {\n          const message = this.pendingOpenError;\n          this.pendingOpenError = undefined;\n          this.post({ type: 'loadError', message });\n        } else {\n          await this.sendFileList();\n          await this.sendRestoreIfActive();\n        }\n        break;\n      case 'selectWalkFile':\n        await this.loadWalk(msg.path);\n        break;\n      case 'resumeWalk':\n        await this.loadWalk(msg.path, { resume: true });\n        break;\n      case 'revealCurrentStep':\n        await this.jumpToCurrentStep();\n        break;\n      case 'nextStep':\n        await this.moveStep(1);\n        break;\n      case 'prevStep':\n        await this.moveStep(-1);\n        break;\n      case 'jumpToStep':\n        await this.setStep(msg.stepIndex);\n        break;\n      case 'quizSubmitted':\n        await this.handleQuizSubmitted(msg.answers);\n        break;\n      case 'openReference':\n        await vscode.env.openExternal(vscode.Uri.parse(msg.url));\n        break;\n      case 'jumpToSnippet':\n        await this.handleJumpToSnippet(msg.stepIndex, msg.itemIndex);\n        break;\n      case 'clearAttempt':\n        await this.handleClearAttempt(msg.path);\n        break;\n      case 'copyRegenerateHint':\n        await this.handleCopyRegenerateHint();\n        break;\n      case 'askAgent':\n        await this.handleAskAgent(msg.destination, msg.selection);\n        break;\n      case 'backToList':\n        this.clearActiveWalk();\n        await this.sendFileList();\n        break;\n    }\n  }"
+          "startLine": 181,
+          "endLine": 244,
+          "anchor": "  private async handleMessage(raw: unknown): Promise<void> {\n    const msg = parseWebviewToHostMessage(raw);\n    if (!msg) return;\n\n    switch (msg.type) {\n      case 'webviewReady':\n        await this.sendTheme();\n        this.sendAskAgentTarget();\n        if (this.pendingOpenRequest) {\n          const { path, stepIndex } = this.pendingOpenRequest;\n          this.pendingOpenRequest = undefined;\n          await this.loadWalk(path);\n          if (stepIndex !== undefined) await this.setStep(stepIndex);\n        } else if (this.pendingOpenError) {\n          const message = this.pendingOpenError;\n          this.pendingOpenError = undefined;\n          this.post({ type: 'loadError', message });\n        } else {\n          await this.sendFileList();\n          await this.sendRestoreIfActive();\n        }\n        break;\n      case 'selectWalkFile':\n        await this.loadWalk(msg.path);\n        break;\n      case 'resumeWalk':\n        await this.loadWalk(msg.path, { resume: true });\n        break;\n      case 'revealCurrentStep':\n        await this.jumpToCurrentStep();\n        break;\n      case 'nextStep':\n        await this.moveStep(1);\n        break;\n      case 'prevStep':\n        await this.moveStep(-1);\n        break;\n      case 'jumpToStep':\n        await this.setStep(msg.stepIndex);\n        break;\n      case 'quizSubmitted':\n        await this.handleQuizSubmitted(msg.answers);\n        break;\n      case 'openReference':\n        await vscode.env.openExternal(vscode.Uri.parse(msg.url));\n        break;\n      case 'jumpToSnippet':\n        await this.handleJumpToSnippet(msg.stepIndex, msg.itemIndex);\n        break;\n      case 'clearAttempt':\n        await this.handleClearAttempt(msg.path);\n        break;\n      case 'copyRegenerateHint':\n        await this.handleCopyRegenerateHint();\n        break;\n      case 'askAgent':\n        await this.handleAskAgent(msg.destination, msg.selection);\n        break;\n      case 'backToList':\n        this.clearActiveWalk();\n        await this.sendFileList();\n        break;\n    }\n  }"
         },
         {
           "kind": "tip",
@@ -390,8 +390,8 @@
     {
       "title": "第 15 步:失準之後怎麼辦——重生引導",
       "file": "ui/render/walking.ts",
-      "startLine": 47,
-      "endLine": 64,
+      "startLine": 110,
+      "endLine": 127,
       "narration": "偵測到失準只解決一半問題。讀者接下來會問:那我該怎麼辦?\n\n這就是 `regenerateHint` 的用途。它是 `.codewalk.json` 的一個選填欄位,由**產生器自述**「要怎麼重新產生這份導讀」——可能是一行 CLI 指令、一段 prompt、或一個內部工具的連結。\n\n關鍵在於:**播放器只顯示與複製,完全不解讀內容**。它不知道那串字是什麼意思,也不會去執行。這守住了 MVP 的分界線——播放器不碰產生邏輯,但可以幫讀者把產生的方法遞過去。\n\n這是一個小而重要的架構姿態:當你不想讓 A 依賴 B,又希望使用者能從 A 走到 B,「讓資料自己攜帶說明、由人接手執行」往往比「A 直接呼叫 B」更好——後者會把兩者永久綁死。\n\n下方 snippet 裡的 `renderStepStaleBlock()` 是另一半:失準的那一步會插入一個區塊,顯示 anchor 存的**舊內容**,並提供一個「開啟現行檔案」按鈕讓讀者自己比對。舊內容仍然顯示,是因為它至少說明了作者當初在講什麼。",
       "terms": [
         {
@@ -404,8 +404,8 @@
           "kind": "snippet",
           "label": "renderStepStaleBlock:失準時顯示 anchor 舊內容 + 開啟現行檔案",
           "file": "ui/render/walking.ts",
-          "startLine": 67,
-          "endLine": 91,
+          "startLine": 130,
+          "endLine": 154,
           "anchor": "function renderStepStaleBlock(\n  step: CodewalkStep,\n  status: Extract<AnchorStatus, { kind: 'stale' }>,\n  onOpenStaleFile: () => void,\n): HTMLElement {\n  const container = el('div', 'codewalk-snippet codewalk-snippet--stale');\n  const canOpen = status.reason !== 'fileMissing';\n  const header = el(canOpen ? 'button' : 'div', 'codewalk-snippet-header');\n  header.appendChild(icon('warning'));\n  const headerText = el('span', 'codewalk-snippet-header-text');\n  headerText.appendChild(\n    el('span', 'codewalk-snippet-label', canOpen ? t('stale.openCurrentFile') : t('stale.fileNotFound')),\n  );\n  headerText.appendChild(el('span', 'codewalk-snippet-file-ref', step.file));\n  header.appendChild(headerText);\n  if (canOpen && header instanceof HTMLButtonElement) {\n    header.addEventListener('click', onOpenStaleFile);\n  }\n  container.appendChild(header);\n  container.appendChild(renderStaleLabel());\n  if (step.anchor && step.anchor.trim().length > 0) {\n    container.appendChild(renderSnippetCode(step.anchor, detectLanguage(step.file), step.startLine));\n  }\n  return container;\n}"
         },
         {
@@ -532,8 +532,8 @@
     {
       "title": "第 21 步:跨進 webview——一個沒有框架的渲染迴圈",
       "file": "ui/main.ts",
-      "startLine": 140,
-      "endLine": 203,
+      "startLine": 145,
+      "endLine": 209,
       "narration": "從這裡開始是 webview,**不能碰任何 vscode API**,只有 DOM 與 `postMessage`。整個 UI 沒有 React、沒有 Vue,渲染邏輯就是這個 `render()`:清空 `#app`,依 `current.screen` 呼叫對應的 render 函式,把回傳的 DOM 樹掛上去。\n\n`root.innerHTML = ''` 這種全樹重繪,在真正的應用裡通常是效能災難。這裡可行是因為面板同時只顯示一步,DOM 節點少。**用最笨的方法直到它真的變慢**,是 MVP 階段正確的取捨。\n\n但全樹重繪也帶來三個必須自己補的問題,程式碼裡對應三個模組層級的變數:\n\n- **`lastWalkingStepIndex`**——若進場動畫直接掛在容器上,連「展開一個術語」這種重繪都會整頁重播動畫。記住上次畫的步數,只有真的換步才播\n- **`menuFocusPath`**——重繪會銷毀舊 DOM 連同焦點,鍵盤操作者會被彈回文件最前面。記住剛互動過的那一列,重繪後把焦點還回去\n- **`pendingScrollRestore`**——還原捲動位置得等新畫面畫出來才能設定,用這個變數把意圖從訊息處理帶到 render 之後\n\n這三個變數就是「不用框架」的實際代價:框架幫你處理的 DOM 保存與焦點管理,現在得自己記帳。",
       "terms": [
         {
@@ -546,8 +546,8 @@
           "kind": "snippet",
           "label": "鍵盤事件直接在 webview 內監聽,不走 VS Code 指令系統",
           "file": "ui/main.ts",
-          "startLine": 439,
-          "endLine": 471,
+          "startLine": 453,
+          "endLine": 485,
           "anchor": "window.addEventListener('keydown', (event: KeyboardEvent) => {\n  if (current.screen === 'fileList') {\n    if (event.key === 'Escape' && current.openMenuPath !== null) {\n      menuFocusPath = current.openMenuPath;\n      current = closeAttemptMenu(current);\n      render();\n    }\n    return;\n  }\n  if (current.screen === 'walking') {\n    // 任一修飾鍵按下時不攔截,交還給面板自身處理——Shift+方向鍵是逐字選取、\n    // Cmd/Alt+方向鍵是跳行首行尾與逐詞移動,全都是文字選取與游標移動操作,\n    // 逐一列舉按鍵組合會漏(walk-player capability「步驟導覽」MODIFIED\n    // requirement,design.md 決策 11)。\n    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;\n    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {\n      event.preventDefault();\n      onNextStep();\n    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {\n      event.preventDefault();\n      onPrevStep();\n    } else if (event.key === 'Escape') {\n      event.preventDefault();\n      onBackToList();\n    } else if (event.key === 'Home' || event.key === 'r' || event.key === 'R') {\n      // 主鍵是 Home,不是字母鍵——中文輸入法作用中時,字母鍵的 keydown 可能被\n      // 輸入法攔截去組字,事件到不了這裡(實測 R 在中文輸入法環境下完全無反應,\n      // 方向鍵/Escape 因為不是字母鍵而不受影響)。保留 r/R 給英文鍵盤環境當備用鍵。\n      event.preventDefault();\n      onRevealCurrentStep();\n    }\n  }\n});"
         },
         {
@@ -556,7 +556,7 @@
           "reality": "不行。host 用「`currentWalk` 是否還在」判斷該不該回灌 `walkRestored`。若回列表時送 `webviewReady`,host 會以為 webview 只是重建了、仍在同一份導讀,立刻把讀者拉回去。所以 `backToList` 必須是獨立的一種訊息——它同時是「請給我列表」和「我離開這份導讀了」。"
         }
       ],
-      "anchor": "function render(): void {\n  const root = document.getElementById('app');\n  if (!root) return;\n  root.innerHTML = '';\n\n  if (current.screen === 'fileList') {\n    lastWalkingStepIndex = null;\n    root.appendChild(\n      renderFileList(\n        current.files,\n        { openMenuPath: current.openMenuPath, pendingClearPath: current.pendingClearPath },\n        {\n          onSelect: onSelectFile,\n          onToggleMenu: onToggleAttemptMenu,\n          onTriggerClear: onTriggerClearAttempt,\n          onResume: onResumeWalk,\n        },\n      ),\n    );\n    restoreFileListFocus(root, current);\n  } else if (current.screen === 'error') {\n    lastWalkingStepIndex = null;\n    root.appendChild(renderError(current.message, onBackToList));\n  } else if (current.screen === 'walking') {\n    const isStepTransition = lastWalkingStepIndex !== current.stepIndex;\n    lastWalkingStepIndex = current.stepIndex;\n    root.appendChild(\n      renderWalking(\n        current,\n        {\n          onNext: onNextStep,\n          onPrev: onPrevStep,\n          onToggleTerm: onToggleTerm,\n          onEnterQuiz: onEnterQuiz,\n          onOpenReference: onOpenReference,\n          onJumpToSnippet: onJumpToSnippet,\n          onBackToList: onBackToList,\n          onOpenStaleFile: onOpenStaleFile,\n          onCopyRegenerateHint: onCopyRegenerateHint,\n          onRevealCurrentStep: onRevealCurrentStep,\n          onAskAgent: onAskAgent,\n        },\n        stepJumpError,\n        isStepTransition,\n        snippetPreviews,\n        askAgentFeedback,\n      ),\n    );\n  } else if (current.screen === 'quiz') {\n    lastWalkingStepIndex = null;\n    root.appendChild(renderQuiz(current, { onSelectAnswer, onSubmitQuiz, onCancelQuiz, onOpenReference }));\n  } else if (current.screen === 'quizResult') {\n    lastWalkingStepIndex = null;\n    root.appendChild(\n      renderQuizResult(current, {\n        onRetryQuiz: onRetryQuiz,\n        onRestartWalk: onRestartWalk,\n        onBackToList: onBackToList,\n        onOpenReference: onOpenReference,\n      }),\n    );\n  }\n  persistUiState();\n}"
+      "anchor": "function render(): void {\n  const root = document.getElementById('app');\n  if (!root) return;\n  root.innerHTML = '';\n\n  if (current.screen === 'fileList') {\n    lastWalkingStepIndex = null;\n    root.appendChild(\n      renderFileList(\n        current.files,\n        { openMenuPath: current.openMenuPath, pendingClearPath: current.pendingClearPath },\n        {\n          onSelect: onSelectFile,\n          onToggleMenu: onToggleAttemptMenu,\n          onTriggerClear: onTriggerClearAttempt,\n          onResume: onResumeWalk,\n        },\n      ),\n    );\n    restoreFileListFocus(root, current);\n  } else if (current.screen === 'error') {\n    lastWalkingStepIndex = null;\n    root.appendChild(renderError(current.message, onBackToList));\n  } else if (current.screen === 'walking') {\n    const isStepTransition = lastWalkingStepIndex !== current.stepIndex;\n    lastWalkingStepIndex = current.stepIndex;\n    root.appendChild(\n      renderWalking(\n        current,\n        {\n          onNext: onNextStep,\n          onPrev: onPrevStep,\n          onToggleTerm: onToggleTerm,\n          onEnterQuiz: onEnterQuiz,\n          onOpenReference: onOpenReference,\n          onJumpToSnippet: onJumpToSnippet,\n          onBackToList: onBackToList,\n          onOpenStaleFile: onOpenStaleFile,\n          onCopyRegenerateHint: onCopyRegenerateHint,\n          onRevealCurrentStep: onRevealCurrentStep,\n          onAskAgent: onAskAgent,\n        },\n        stepJumpError,\n        isStepTransition,\n        snippetPreviews,\n        askAgentFeedback,\n        askAgentTarget,\n      ),\n    );\n  } else if (current.screen === 'quiz') {\n    lastWalkingStepIndex = null;\n    root.appendChild(renderQuiz(current, { onSelectAnswer, onSubmitQuiz, onCancelQuiz, onOpenReference }));\n  } else if (current.screen === 'quizResult') {\n    lastWalkingStepIndex = null;\n    root.appendChild(\n      renderQuizResult(current, {\n        onRetryQuiz: onRetryQuiz,\n        onRestartWalk: onRestartWalk,\n        onBackToList: onBackToList,\n        onOpenReference: onOpenReference,\n      }),\n    );\n  }\n  persistUiState();\n}"
     },
     {
       "title": "第 22 步:markdown 渲染——只取 token,不取 HTML",
@@ -654,28 +654,28 @@
       "title": "第 25 步:面板不再只能單向送——askAgent 訊息的形狀",
       "file": "shared/protocol.ts",
       "startLine": 99,
-      "endLine": 110,
-      "narration": "到這裡為止,面板做的每一件事都是**單向**的:把讀者送到程式碼、把讀者的答案收進去,但沒有一個動作是「把讀者手上的問題交給 AI」。`add-ask-agent-from-panel` 這個 change 補上這一半。\n\n新增的 webview → host 訊息只有一種形狀:\n\n`{ type: 'askAgent', destination: 'chat' | 'clipboard', selection?: string }`\n\n`destination` 決定送到哪,`selection` 省略代表「問整步」。這裡刻意**不**拆成 `askAgentToChat` / `askAgentToClipboard` 兩則訊息——兩者的 payload 完全相同,拆開只會讓 `parseWebviewToHostMessage()` 多出兩個逐字重複的分支。意圖本來就是同一個(把這一步交出去),差別只在送到哪。\n\n回頭送的 `askAgentResult` 訊息更值得注意:它是 host 端**動作完成後**才送出的事實回報,不是 webview 按下按鈕當下的樂觀顯示。下一步會看到為什麼這個差別很重要。",
+      "endLine": 126,
+      "narration": "到這裡為止,面板做的每一件事都是**單向**的:把讀者送到程式碼、把讀者的答案收進去,但沒有一個動作是「把讀者手上的問題交給 AI」。`add-ask-agent-from-panel` 這個 change 補上這一半。\n\n新增的 webview → host 訊息只有一種形狀:\n\n`{ type: 'askAgent', destination: 'target' | 'clipboard', selection?: string }`\n\n`destination` 決定送到哪——`'target'` 是讀者在編輯器設定裡選的送出目標(內建 Chat、終端機或某個命令,後來的 `ask-agent-targets` change 加上的),webview 不知道也不需要知道它實際是哪一個;host 另外用 `askAgentTarget` 訊息告訴 webview 目標名稱,只拿來組按鈕文字,`selection` 省略代表「問整步」。這裡刻意**不**拆成 `askAgentToChat` / `askAgentToClipboard` 兩則訊息——兩者的 payload 完全相同,拆開只會讓 `parseWebviewToHostMessage()` 多出兩個逐字重複的分支。意圖本來就是同一個(把這一步交出去),差別只在送到哪。\n\n回頭送的 `askAgentResult` 訊息更值得注意:它是 host 端**動作完成後**才送出的事實回報,不是 webview 按下按鈕當下的樂觀顯示。`outcome` 把「已送達」(`delivered`)和「送不到、已改寫剪貼簿」(`fallback`,附 `reason`)分成兩個值,`failed` 則是連剪貼簿都失敗。下一步會看到為什麼這個差別很重要。",
       "terms": [],
       "items": [
         {
           "kind": "snippet",
           "label": "askAgentResult:host 動作完成才送出,不是意圖的鏡射",
           "file": "shared/protocol.ts",
-          "startLine": 176,
-          "endLine": 181,
-          "anchor": "  /**\n   * 對 `askAgent` 的結果回報。**送進 chat 失敗而退回剪貼簿時,webview 不能\n   * 樂觀地顯示「已送出」**——那是靜默且誤導的失敗(design.md 決策 6),\n   * 所以這則訊息一律等 host 端動作完成才送出,不是意圖的鏡射。\n   */\n  | { type: 'askAgentResult'; outcome: AskAgentOutcome };"
+          "startLine": 199,
+          "endLine": 207,
+          "anchor": "  /**\n   * 對 `askAgent` 的結果回報。**送出目標失敗而退回剪貼簿時,webview 不能\n   * 樂觀地顯示「已送出」**——那是靜默且誤導的失敗(design.md 決策 6),\n   * 所以這則訊息一律等 host 端動作完成才送出,不是意圖的鏡射。\n   *\n   * `reason` 只在 `fallback` 時帶;`name` 只在 `commandOpened`、`commandNotFound`、\n   * `commandFailed` 且 host 知道命令名稱時帶,是外部文字,webview 原樣顯示不翻譯。\n   */\n  | { type: 'askAgentResult'; outcome: AskAgentOutcome; reason?: AskAgentFallbackReason; name?: string }"
         },
         {
           "kind": "snippet",
           "label": "askAgent:單一訊息帶 destination,不拆兩則",
           "file": "shared/protocol.ts",
-          "startLine": 208,
-          "endLine": 212,
+          "startLine": 241,
+          "endLine": 245,
           "anchor": "  /**\n   * 把目前步驟(可選地帶框選文字)交給 AI 助手。`selection` 省略代表問整步,\n   * 不另立布林欄位——意圖本來就是同一個,差別只在送到哪(design.md 決策 7)。\n   */\n  | { type: 'askAgent'; destination: AskAgentDestination; selection?: string }"
         }
       ],
-      "anchor": "/**\n * 讀者觸發「把這一步交給 AI」時選擇的出口。兩者產生完全相同的提問內容,\n * 差別只在送到哪(ask-agent capability「把當前步驟交給 AI 助手的入口」)。\n */\nexport type AskAgentDestination = 'chat' | 'clipboard';\n\n/**\n * `askAgent` 訊息實際發生的結果,決定 webview 該顯示什麼回饋。`chatUnavailable`\n * 與 `failed` 是兩種不同的降級:前者已改寫剪貼簿成功,後者連剪貼簿都失敗\n * (design.md 決策 6)。\n */\nexport type AskAgentOutcome = 'chat' | 'clipboard' | 'chatUnavailable' | 'failed';"
+      "anchor": "/**\n * 讀者觸發「把這一步交給 AI」時選擇的出口。兩者產生完全相同的提問內容,\n * 差別只在送到哪(ask-agent capability「把當前步驟交給 AI 助手的入口」)。\n * `'target'` 指讀者在編輯器設定中選定的送出目標,實際送去哪由 host 決定——\n * webview 不知道、也不需要知道(ask-agent-targets design.md 決策 2)。\n */\nexport type AskAgentDestination = 'target' | 'clipboard';\n\n/**\n * 讀者設定的送出目標種類,由 host 以 `askAgentTarget` 告知 webview,webview 只拿它\n * 組按鈕文字。`clipboard` 是 JetBrains 版的預設;VS Code 版的設定沒有這個值,\n * 因為「複製提問」按鈕本來就在旁邊(ask-agent-targets design.md 決策 1、3)。\n */\nexport type AskAgentTargetKind = 'chat' | 'terminal' | 'clipboard' | 'command';\n\n/**\n * `askAgent` 訊息實際發生的結果,決定 webview 該顯示什麼回饋(ask-agent-targets\n * design.md 決策 2):\n *\n * - `delivered`:已填入 Chat 或寫入終端機。\n * - `commandOpened`:已複製並開啟 IDE 命令/action,讀者要自己貼上。\n * - `clipboard`:讀者本來就選剪貼簿(「複製提問」或剪貼簿目標)。\n * - `fallback`:送出目標無法交付,已改寫剪貼簿;原因見 {@link AskAgentFallbackReason}。\n * - `failed`:連剪貼簿都寫不進去。\n *\n * `fallback` 與 `failed` 必須分開:前者讀者手上已有提問,後者沒有。\n */\nexport type AskAgentOutcome = 'delivered' | 'commandOpened' | 'clipboard' | 'fallback' | 'failed';"
     },
     {
       "title": "第 26 步:交給 AI 的提問怎麼組——只帶指標,不帶整段敘述",
@@ -695,9 +695,9 @@
     {
       "title": "第 27 步:送進 Chat 還是複製到剪貼簿——失敗不能靜默",
       "file": "src/viewProvider.ts",
-      "startLine": 256,
-      "endLine": 300,
-      "narration": "`handleAskAgent()` 是這個功能真正碰 `vscode` API 的地方。`destination: 'clipboard'` 的路徑很直接——寫剪貼簿、回報結果。`'chat'` 的路徑則藏著兩個值得記住的設計。\n\n**先看失敗處理**:程式碼**不**預先呼叫 `vscode.commands.getCommands(true)` 去確認 `workbench.action.chat.open` 存不存在——那個 API 一次要撈回數千筆命令 ID,為一顆按鈕的判斷不划算,而且它只答得出「存不存在」,答不出「執行失敗」。改用 try/catch:成功就回報 `outcome: 'chat'`,失敗(命令不存在、或 Cursor 較舊版本沒有這個命令)就退回剪貼簿,回報 `outcome: 'chatUnavailable'`——**不能讓 webview 樂觀地顯示「已送出」**,那是靜默且誤導的失敗:讀者按了按鈕、chat 什麼都沒發生,卻以為問題已經送出去了。\n\n**再看 `chatWarmedUp` 那段**:手動驗證時發現一個時序問題——這個 VS Code session 第一次開啟 Chat 面板時,`workbench.action.chat.open` 的 Promise 常在 Chat 自己的 webview 真正掛載完成前就 resolve,`query` 因此沒被套用,讀者要點兩次才生效。修法是只在 provider 生命週期的第一次呼叫額外等待 400ms 後補送一次——這是時序上的務實補救,不是根治,因為 VS Code 沒有 API 能讓 extension 得知「Chat webview 真的準備好接收輸入」。\n\n`isPartialQuery: true` 只填入不自動送出,是因為 Cursor 本來就不自動送(即使支援這個命令的版本也只填入)——設 `true` 讓兩個編輯器行為一致,不必為此分歧寫兩套說明。",
+      "startLine": 284,
+      "endLine": 334,
+      "narration": "`handleAskAgent()` 只組提問,再把真正的編輯器操作(寫剪貼簿、開 Chat、取終端機、執行命令)包成一個物件交給 `askAgentTarget.ts` 的 `deliverAskAgent()` 分派——分派規則因此不必碰 `vscode`,能在 Vitest 裡測。`destination: 'clipboard'` 的路徑很直接——寫剪貼簿、回報結果。送進內建 Chat 的路徑則藏著兩個值得記住的設計。\n\n**先看失敗處理**:程式碼**不**預先呼叫 `vscode.commands.getCommands(true)` 去確認 `workbench.action.chat.open` 存不存在——那個 API 一次要撈回數千筆命令 ID,為一顆按鈕的判斷不划算,而且它只答得出「存不存在」,答不出「執行失敗」。改用 try/catch:成功就回報 `outcome: 'delivered'`,失敗(命令不存在、或 Cursor 較舊版本沒有這個命令)就退回剪貼簿,回報 `outcome: 'fallback'`、`reason: 'chatUnavailable'`——**不能讓 webview 樂觀地顯示「已送出」**,那是靜默且誤導的失敗:讀者按了按鈕、chat 什麼都沒發生,卻以為問題已經送出去了。\n\n**再看 `chatWarmedUp` 那段**:手動驗證時發現一個時序問題——這個 VS Code session 第一次開啟 Chat 面板時,`workbench.action.chat.open` 的 Promise 常在 Chat 自己的 webview 真正掛載完成前就 resolve,`query` 因此沒被套用,讀者要點兩次才生效。修法是只在 provider 生命週期的第一次呼叫額外等待 400ms 後補送一次——這是時序上的務實補救,不是根治,因為 VS Code 沒有 API 能讓 extension 得知「Chat webview 真的準備好接收輸入」。\n\n`isPartialQuery: true` 只填入不自動送出,是因為 Cursor 本來就不自動送(即使支援這個命令的版本也只填入)——設 `true` 讓兩個編輯器行為一致,不必為此分歧寫兩套說明。",
       "terms": [
         {
           "term": "冷啟動(cold start)",
@@ -708,16 +708,16 @@
         {
           "kind": "pitfall",
           "misconception": "Chat 送進失敗時,webview 直接顯示「已送出」也沒差,反正剪貼簿裡已經有內容了。",
-          "reality": "那是**最糟的一種失敗**:靜默且誤導。讀者以為問題已經進了 chat,不會再想起要去剪貼簿貼上——所以 `outcome: 'chatUnavailable'` 必須被 webview 明確顯示成一則提示,而不是複用 `'chat'` 那種不特別提示的樂觀畫面。"
+          "reality": "那是**最糟的一種失敗**:靜默且誤導。讀者以為問題已經進了 chat,不會再想起要去剪貼簿貼上——所以 `outcome: 'fallback'` 必須被 webview 明確顯示成一則說明原因的提示,而不是複用 `'delivered'` 那種不特別提示的樂觀畫面。"
         }
       ],
-      "anchor": "  private async handleAskAgent(destination: AskAgentDestination, selection?: string): Promise<void> {\n    if (!this.currentWalk || !this.currentWalkPath) return;\n    const status = this.anchorReport?.steps[this.stepIndex]?.step ?? { kind: 'unanchored' as const };\n    const prompt = buildAskAgentPrompt({\n      walk: this.currentWalk,\n      walkPath: this.currentWalkPath,\n      workspaceRoot: getWorkspaceRoot(),\n      stepIndex: this.stepIndex,\n      stepStatus: status,\n      selection,\n    });\n\n    if (destination === 'clipboard') {\n      await this.writeAskAgentClipboard(prompt, 'clipboard');\n      return;\n    }\n\n    try {\n      // isPartialQuery: true——只填入不代讀者送出。Cursor 本來就不自動送\n      // (即使支援此命令的版本也只填入),設 true 讓兩個編輯器行為一致\n      // (design.md 決策 4)。不預先用 getCommands() 偵測命令是否存在:\n      // 那只答得出「存不存在」,答不出「執行失敗」,try/catch 兩者都涵蓋\n      // (design.md 決策 5)。\n      await vscode.commands.executeCommand('workbench.action.chat.open', {\n        query: prompt,\n        isPartialQuery: true,\n      });\n      if (!this.chatWarmedUp) {\n        this.chatWarmedUp = true;\n        // 冷啟動時 Chat 自己的 webview 常常還沒掛載完成,query 就被吃掉了\n        // (讀者要點兩次才生效,見手動驗證的實測結果)。只在這個 session 的\n        // 第一次補送一次;之後面板已經「熱」了,不再需要這個延遲。冷啟動\n        // 當下面板連可互動的輸入框都還沒掛出來,不會有「補送蓋掉讀者已輸入\n        // 內容」的風險。\n        await new Promise((resolve) => setTimeout(resolve, 400));\n        await vscode.commands.executeCommand('workbench.action.chat.open', {\n          query: prompt,\n          isPartialQuery: true,\n        });\n      }\n      this.post({ type: 'askAgentResult', outcome: 'chat' });\n    } catch {\n      await this.writeAskAgentClipboard(prompt, 'chatUnavailable');\n    }\n  }"
+      "anchor": "  private async handleAskAgent(destination: AskAgentDestination, selection?: string): Promise<void> {\n    if (!this.currentWalk || !this.currentWalkPath) return;\n    const status = this.anchorReport?.steps[this.stepIndex]?.step ?? { kind: 'unanchored' as const };\n    const prompt = buildAskAgentPrompt({\n      walk: this.currentWalk,\n      walkPath: this.currentWalkPath,\n      workspaceRoot: getWorkspaceRoot(),\n      stepIndex: this.stepIndex,\n      stepStatus: status,\n      selection,\n    });\n    this.post(await deliverAskAgent(destination, this.askAgentTarget(), prompt, this.askAgentHost));\n  }\n\n  private readonly askAgentHost: AskAgentHost = {\n    writeClipboard: async (text) => {\n      await vscode.env.clipboard.writeText(text);\n    },\n    openChat: (prompt) => this.openChat(prompt),\n    activeTerminal: () => vscode.window.activeTerminal,\n    commandExists: async (id) => (await vscode.commands.getCommands(true)).includes(id),\n    executeCommand: async (id) => {\n      await vscode.commands.executeCommand(id);\n    },\n  };\n\n  /** 填入內建 Chat 的輸入框;編輯器沒有這個命令時 `executeCommand` 會拋錯,交由呼叫端退回剪貼簿。 */\n  private async openChat(prompt: string): Promise<void> {\n    // isPartialQuery: true——只填入不代讀者送出。Cursor 本來就不自動送\n    // (即使支援此命令的版本也只填入),設 true 讓兩個編輯器行為一致\n    // (design.md 決策 4)。不預先用 getCommands() 偵測命令是否存在:\n    // 那只答得出「存不存在」,答不出「執行失敗」,try/catch 兩者都涵蓋\n    // (design.md 決策 5)。\n    await vscode.commands.executeCommand('workbench.action.chat.open', {\n      query: prompt,\n      isPartialQuery: true,\n    });\n    if (!this.chatWarmedUp) {\n      this.chatWarmedUp = true;\n      // 冷啟動時 Chat 自己的 webview 常常還沒掛載完成,query 就被吃掉了\n      // (讀者要點兩次才生效,見手動驗證的實測結果)。只在這個 session 的\n      // 第一次補送一次;之後面板已經「熱」了,不再需要這個延遲。冷啟動\n      // 當下面板連可互動的輸入框都還沒掛出來,不會有「補送蓋掉讀者已輸入\n      // 內容」的風險。\n      await new Promise((resolve) => setTimeout(resolve, 400));\n      await vscode.commands.executeCommand('workbench.action.chat.open', {\n        query: prompt,\n        isPartialQuery: true,\n      });\n    }\n  }"
     },
     {
       "title": "第 28 步:框選文字時浮出的按鈕——位置怎麼算、顯隱有一個坑",
       "file": "ui/main.ts",
-      "startLine": 546,
-      "endLine": 576,
+      "startLine": 579,
+      "endLine": 609,
       "narration": "面板有兩個問 AI 的入口:一個常駐在每個步驟的動作列(緊鄰「回到本步位置」按鈕),一個是框選文字時就近浮出的按鈕——**兩者是同一組動作的加強版位置,不是獨立功能**,共用同一個 `onAskAgent()`。\n\n浮出入口的定位策略只算垂直、不算水平:貼齊 `#app` 容器**左緣**,只跟著選取結尾的 `bottom` 往下移。面板大約只有 300px 寬,兩顆按鈕橫排已經接近極限——如果水平也追隨游標,靠右選取時必然溢出,得再寫一套 clamp 邏輯。貼齊左緣把水平位置變成常數,換來的代價是滑鼠可能要多移動一點,但那正是常駐入口存在的意義:大部分情況讀者根本不需要浮出層。\n\n`ensureAskAgentPopup()` 裡藏著一個值得記住的坑:顯隱**不能**用 `hidden` 屬性,得用行內 `style.display`。原因是 `hidden` 靠瀏覽器內建的 `[hidden] { display: none }` 生效,但 `theme.css` 對 `.codewalk-ask-agent-popup` 這個 class 自己也設了 `display`——同優先度下,作者樣式表永遠贏過瀏覽器內建樣式,會讓 `hidden` 完全失效(浮出後永遠消不掉,手動驗證時實測正是這個症狀)。行內樣式的優先度贏過任何 class 規則,徹底避開這個衝突。**任何時候一個元素同時被 CSS class 設定 `display` 又想用 `hidden` 屬性切換顯隱,都會踩到同一個問題。**",
       "terms": [],
       "items": [
@@ -730,17 +730,17 @@
           "kind": "snippet",
           "label": "ensureAskAgentPopup / hideAskAgentPopup:掛在 body 而非 #app 內",
           "file": "ui/main.ts",
-          "startLine": 507,
-          "endLine": 544,
-          "anchor": "function ensureAskAgentPopup(): HTMLElement {\n  if (askAgentPopup) return askAgentPopup;\n  const popup = el('div', 'codewalk-ask-agent-popup');\n  // 用行內 style.display 控制顯隱,不用 hidden 屬性——hidden 是靠瀏覽器內建的\n  // `[hidden] { display: none }` 生效,但 theme.css 對這個 class 自己也設了\n  // display,同優先度下作者樣式表永遠贏過瀏覽器內建樣式,會讓 hidden 屬性\n  // 完全失效(浮出後永遠消不掉)。行內樣式的優先度贏過任何 class 規則,\n  // 徹底避開這個衝突。\n  popup.style.display = 'none';\n\n  const chatButton = el('button');\n  chatButton.type = 'button';\n  chatButton.appendChild(icon('comment-discussion'));\n  chatButton.appendChild(el('span', undefined, t('askAgent.sendToChat')));\n  chatButton.addEventListener('click', () => {\n    onAskAgent('chat');\n    hideAskAgentPopup();\n  });\n  popup.appendChild(chatButton);\n\n  const copyButton = el('button');\n  copyButton.type = 'button';\n  copyButton.appendChild(icon('copy'));\n  copyButton.appendChild(el('span', undefined, t('askAgent.copyPrompt')));\n  copyButton.addEventListener('click', () => {\n    onAskAgent('clipboard');\n    hideAskAgentPopup();\n  });\n  popup.appendChild(copyButton);\n\n  document.body.appendChild(popup);\n  askAgentPopup = popup;\n  return popup;\n}\n\nfunction hideAskAgentPopup(): void {\n  if (askAgentPopup) askAgentPopup.style.display = 'none';\n}"
+          "startLine": 525,
+          "endLine": 577,
+          "anchor": "function ensureAskAgentPopup(): HTMLElement {\n  if (askAgentPopup) return askAgentPopup;\n  const popup = el('div', 'codewalk-ask-agent-popup');\n  // 用行內 style.display 控制顯隱,不用 hidden 屬性——hidden 是靠瀏覽器內建的\n  // `[hidden] { display: none }` 生效,但 theme.css 對這個 class 自己也設了\n  // display,同優先度下作者樣式表永遠贏過瀏覽器內建樣式,會讓 hidden 屬性\n  // 完全失效(浮出後永遠消不掉)。行內樣式的優先度贏過任何 class 規則,\n  // 徹底避開這個衝突。\n  popup.style.display = 'none';\n\n  const targetButton = el('button');\n  targetButton.type = 'button';\n  askAgentPopupTargetIcon = el('span');\n  askAgentPopupTargetLabel = el('span');\n  targetButton.appendChild(askAgentPopupTargetIcon);\n  targetButton.appendChild(askAgentPopupTargetLabel);\n  targetButton.addEventListener('click', () => {\n    onAskAgent('target');\n    hideAskAgentPopup();\n  });\n  popup.appendChild(targetButton);\n\n  const copyButton = el('button');\n  copyButton.type = 'button';\n  copyButton.appendChild(icon('copy'));\n  copyButton.appendChild(el('span', undefined, t('askAgent.copyPrompt')));\n  copyButton.addEventListener('click', () => {\n    onAskAgent('clipboard');\n    hideAskAgentPopup();\n  });\n  popup.appendChild(copyButton);\n\n  document.body.appendChild(popup);\n  askAgentPopup = popup;\n  updateAskAgentPopupLabel();\n  return popup;\n}\n\n/**\n * 浮出入口只建一次、不隨 render() 重建,送出目標變了要自己補上新文字,\n * 否則會和常駐入口的按鈕文字不一致。\n */\nfunction updateAskAgentPopupLabel(): void {\n  if (!askAgentPopupTargetIcon || !askAgentPopupTargetLabel) return;\n  askAgentPopupTargetIcon.replaceWith(\n    (askAgentPopupTargetIcon = icon(askAgentTargetIcon(askAgentTarget.kind))),\n  );\n  askAgentPopupTargetLabel.textContent = askAgentTargetLabel(askAgentTarget);\n}\n\nfunction hideAskAgentPopup(): void {\n  if (askAgentPopup) askAgentPopup.style.display = 'none';\n}"
         },
         {
           "kind": "snippet",
           "label": "renderAskAgentActions:常駐入口與浮出入口共用同一組 handler",
           "file": "ui/render/walking.ts",
-          "startLine": 97,
-          "endLine": 119,
-          "anchor": "function renderAskAgentActions(\n  onAskAgent: (destination: AskAgentDestination) => void,\n  feedback: AskAgentFeedback | null,\n): HTMLElement {\n  const group = el('div', 'codewalk-ask-agent-actions');\n\n  const chatButton = el('button', 'codewalk-ask-agent-chat');\n  chatButton.appendChild(icon('comment-discussion'));\n  chatButton.appendChild(el('span', undefined, t('askAgent.sendToChat')));\n  chatButton.addEventListener('click', () => onAskAgent('chat'));\n  group.appendChild(chatButton);\n\n  const copyButton = el('button', 'codewalk-ask-agent-copy');\n  copyButton.setAttribute('aria-live', 'polite');\n  copyButton.appendChild(icon('copy'));\n  copyButton.appendChild(\n    el('span', undefined, feedback === 'copied' ? t('askAgent.copied') : t('askAgent.copyPrompt')),\n  );\n  copyButton.addEventListener('click', () => onAskAgent('clipboard'));\n  group.appendChild(copyButton);\n\n  return group;\n}"
+          "startLine": 172,
+          "endLine": 202,
+          "anchor": "function renderAskAgentActions(\n  onAskAgent: (destination: AskAgentDestination) => void,\n  feedback: AskAgentFeedback | null,\n  target: AskAgentTargetInfo,\n): HTMLElement {\n  const group = el('div', 'codewalk-ask-agent-actions');\n\n  const targetButton = el('button', 'codewalk-ask-agent-chat');\n  targetButton.setAttribute('aria-live', 'polite');\n  targetButton.appendChild(icon(askAgentTargetIcon(target.kind)));\n  targetButton.appendChild(\n    el(\n      'span',\n      undefined,\n      feedback?.kind === 'delivered' ? t('askAgent.delivered') : askAgentTargetLabel(target),\n    ),\n  );\n  targetButton.addEventListener('click', () => onAskAgent('target'));\n  group.appendChild(targetButton);\n\n  const copyButton = el('button', 'codewalk-ask-agent-copy');\n  copyButton.setAttribute('aria-live', 'polite');\n  copyButton.appendChild(icon('copy'));\n  copyButton.appendChild(\n    el('span', undefined, feedback?.kind === 'copied' ? t('askAgent.copied') : t('askAgent.copyPrompt')),\n  );\n  copyButton.addEventListener('click', () => onAskAgent('clipboard'));\n  group.appendChild(copyButton);\n\n  return group;\n}"
         }
       ],
       "anchor": "/**\n * 垂直跟隨選取結尾、水平貼齊 `#app` 容器左緣——面板很窄,若水平追隨游標,\n * 靠右選取時必然溢出,得再寫一套 clamp 邏輯(design.md 決策 9)。\n */\nfunction positionAskAgentPopup(range: Range): void {\n  const app = document.getElementById('app');\n  if (!app) return;\n  const popup = ensureAskAgentPopup();\n  const rangeRect = range.getBoundingClientRect();\n  const appRect = app.getBoundingClientRect();\n  popup.style.left = `${appRect.left + 8}px`;\n  popup.style.top = `${rangeRect.bottom + 4}px`;\n  popup.style.display = 'flex';\n}\n\ndocument.addEventListener('selectionchange', () => {\n  if (current.screen !== 'walking') {\n    currentSelection = undefined;\n    hideAskAgentPopup();\n    return;\n  }\n  const selection = document.getSelection();\n  const text = selection && !selection.isCollapsed ? selection.toString().trim() : '';\n  if (!selection || !text) {\n    currentSelection = undefined;\n    hideAskAgentPopup();\n    return;\n  }\n  currentSelection = text;\n  positionAskAgentPopup(selection.getRangeAt(0));\n});"
@@ -767,8 +767,8 @@
     {
       "title": "第 30 步:URI 抵達時面板可能還沒蓋出來——以及一個關於啟動時機的真實 bug",
       "file": "src/viewProvider.ts",
-      "startLine": 107,
-      "endLine": 139,
+      "startLine": 120,
+      "endLine": 152,
       "narration": "`openWalkFromUri()` 是 URI 抵達後真正做事的地方,而它要處理一個第 11 步已經出現過的老問題的變體:**面板這個 session 可能還沒被建立過**。\n\n路徑處理上,`relativePath` 是外部程序(agent)傳進來的字串,**不是** `.codewalk.json` 內部欄位,所以不能比照內部資料信任——一律經 `resolveInWorkspace()` 解析並擋 `..` 逸出,這是第 1 步提過的既有函式,重用它而非重寫一套素樸的 `join()`,順便繼承了它既有的路徑逸出防護。\n\n錯誤處理上,沒有 workspace 或路徑逸出時,改用 `loadError`(跟導讀格式錯誤共用的全螢幕錯誤畫面)取代 `vscode.window.showErrorMessage`——後者是容易被忽略的 toast。**不論走哪個分支,面板都要被帶到前景**,讀者才看得到到底發生了什麼,而不是留在原本在看的地方猜「剛剛那個 URI 是不是壞了」。\n\n面板還沒建立過時,開啟請求存進 `pendingOpenRequest`,等第 11 步看過的 `webviewReady` 分支送達再消費——這條路跟既有的「接續上次進度」搶同一個時機點,所以 URI 觸發的開啟**取代**而非疊加原本的接續行為,讀者不會被拉回上次瀏覽的內容。\n\n**但這裡藏著這次變更裡最貴的一個 bug**,值得完整記一次,因為它教訓的不是這段程式碼,是 `package.json`:手動驗證時,第一次觸發 URI,面板完全沒反應,連錯誤訊息都沒有——但「先手動點開 CodeWalk 面板、再觸發 URI」就完全正常。第 2 步已經先講過答案:VS Code 只能從 `contributes` 推斷隱含的啟動事件,`registerUriHandler` 是動態呼叫,推斷不到,`activationEvents` 沒有明確加 `\"onUri\"` 的話,extension 這個 session 沒被別的途徑啟動過時,第一次的 URI 就無處可去。真正花時間的不是想出這個答案,是找到它之前繞的路——F5 搭配 `launch.json` 一直開出沒有 workspace 的空白視窗、`vscode-custom-css` 這類第三方工具讓 CLI 引數被吃掉。診斷方向一開始完全錯了,懷疑到側邊欄的 focus 邏輯,寫了三版修法都無效,直到找到真正的根因,那三版才被還原成最簡單的單次 `.focus()` 呼叫。",
       "terms": [],
       "items": [

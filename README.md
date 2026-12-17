@@ -24,7 +24,7 @@ Useful for onboarding, picking up an unfamiliar module, sanity-checking a pile o
 
 Search for `CodeWalk` in the VS Code Extensions panel. After installing, a path icon appears in the Activity Bar.
 
-**Using a JetBrains IDE?** IntelliJ IDEA, PyCharm and other JetBrains IDEs 2024.2 or later are supported too. For now it ships as a zip while the Marketplace review is pending: open Settings → Plugins → ⚙️ → **Install Plugin from Disk…**, pick `codewalk-<version>.zip`, and restart the IDE — a `CodeWalk` tool window appears on the right. Once it is on the Marketplace, existing installs pick up updates automatically. Reading progress is remembered there too, and the **Self-check this walk** action (Find Action) lists a walk's problems in a `CodeWalk Self-Check` tool window at the bottom. The read-only MCP server works there too (see [Working with agents](#working-with-agents)). Walks can be opened from a terminal there too (see [Working with agents](#working-with-agents)). Sending a selection to an editor chat is VS Code-only for now — in JetBrains IDEs, it copies the selection to the clipboard.
+**Using a JetBrains IDE?** IntelliJ IDEA, PyCharm and other JetBrains IDEs 2024.2 or later are supported too. For now it ships as a zip while the Marketplace review is pending: open Settings → Plugins → ⚙️ → **Install Plugin from Disk…**, pick `codewalk-<version>.zip`, and restart the IDE — a `CodeWalk` tool window appears on the right. Once it is on the Marketplace, existing installs pick up updates automatically. Reading progress is remembered there too, and the **Self-check this walk** action (Find Action) lists a walk's problems in a `CodeWalk Self-Check` tool window at the bottom. The read-only MCP server works there too (see [Working with agents](#working-with-agents)). Walks can be opened from a terminal there too (see [Working with agents](#working-with-agents)). Asking AI about a selection works there too: it goes to the clipboard by default, and you can send it to the terminal or an AI plugin instead (see [Working with agents](#working-with-agents)).
 
 **2. Prepare a walk**
 
@@ -63,6 +63,28 @@ Keyboard shortcuts only work while the CodeWalk panel has focus — click anywhe
 CodeWalk assumes you're reading code with an AI agent nearby, and wires the two together in three directions.
 
 **Ask about what you're reading.** Select any text in the panel — narration or code — and two buttons appear. One opens your editor's chat with a prompt already filled in, but not sent, so you can edit it first. The other copies the same prompt for a terminal agent. Either way the prompt carries your selection plus the current step's title, narration, and `file:line`, so you never have to re-explain where you are. If your editor has no chat command — older Cursor builds, for instance — it falls back to the clipboard.
+
+**Choose where the prompt goes.** The first button sends to your *send target*, set with `codewalk.askAgent.target` in VS Code settings; the button label follows it. Whatever the target, the prompt is only filled in — nothing presses Enter for you.
+
+| `codewalk.askAgent.target` | Button | What happens |
+|---|---|---|
+| `chat` (default) | Send to Chat | Fills the editor's built-in chat input, as described above. |
+| `terminal` | Send to terminal | Types the prompt into the active terminal tab — handy when Claude Code or Codex is running there. VS Code can't tell whether the program in the terminal accepts a multi-line paste safely, so line breaks become spaces and the prompt arrives as one line. Control characters (such as escape sequences hidden in a walk title) are stripped first. With no terminal open, it copies to the clipboard and says so. |
+| `command` | Send to *label* | Copies the prompt, then runs the command in `codewalk.askAgent.commandId` (with no arguments) so you can paste into whatever it opens. A missing or failing command falls back to the clipboard with the reason shown. |
+
+For an AI extension that has its own panel, find the command that opens it in **Preferences: Open Keyboard Shortcuts** (right-click → **Copy Command ID**), then:
+
+```jsonc
+// settings.json
+"codewalk.askAgent.target": "command",
+"codewalk.askAgent.commandId": "workbench.action.chat.open",
+"codewalk.askAgent.commandLabel": "Chat" // button reads "Send to Chat"; leave empty for "Send to command"
+```
+
+In a JetBrains IDE, set the send target in **Settings → Tools → CodeWalk**; it applies to every project window. The default is the clipboard, and the first time you use it CodeWalk shows a one-time notification linking to that page. The other choices:
+
+- **Terminal**: types the prompt into the selected Terminal tab. In the classic terminal, a multi-line prompt is pasted as one block if the program there accepts bracketed paste (zsh, bash 5.1+, fish, most AI CLIs). If the program doesn't, nothing is typed and the prompt is copied instead. In the newer terminal of 2025.x, line breaks become spaces, as in VS Code. Pasting into the classic terminal goes through the clipboard, so it replaces what you had copied.
+- **An action**: copies the prompt, then runs an IDE action — such as the one that opens your AI plugin's chat — so you can paste. Enter its action ID under **Custom action ID**; the button uses the action's own name. A missing or disabled action falls back to the clipboard with the reason shown.
 
 **Open a walk by URI.** Whatever produced a walk can open it for you:
 

@@ -24,6 +24,8 @@
       <li><b>Quizzes</b>: test your understanding at the end of a walk. Every option explains why it is right or wrong.</li>
       <li><b>Staleness detection</b>: if code has only moved, steps follow it automatically. If the content
         changed, the step is flagged as stale.</li>
+      <li><b>Ask AI</b>: select text in the panel to send a question about the current step to the clipboard,
+        the terminal, or an AI plugin's chat. Choose where it goes in <b>Settings | Tools | CodeWalk</b>.</li>
       <li><b>Interface language</b>: Traditional Chinese or English, based on the IDE display language.</li>
     </ul>
 
@@ -54,6 +56,8 @@
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
+    <!-- 送進終端機只在 Terminal plugin 啟用時註冊;停用時交付回報 noTerminal(ask-agent-targets design.md 決策 4) -->
+    <depends optional="true" config-file="codewalk-terminal.xml">org.jetbrains.plugins.terminal</depends>
 
     <resource-bundle>messages.CodeWalkBundle</resource-bundle>
 
@@ -64,6 +68,10 @@
         <toolWindow id="CodeWalk Self-Check" anchor="bottom" icon="/icons/codewalk.svg"
                     factoryClass="com.properworkstudio.codewalk.selfcheck.SelfCheckToolWindowFactory"/>
         <notificationGroup id="CodeWalk" displayType="BALLOON" key="notification.group.CodeWalk"/>
+        <!-- 「問 AI」的送出目標,IDE 層級、所有專案共用 -->
+        <applicationConfigurable parentId="tools" id="com.properworkstudio.codewalk.settings"
+                                 instance="com.properworkstudio.codewalk.settings.CodeWalkConfigurable"
+                                 key="settings.displayName"/>
         <!-- agent 查詢介面(MCP):每個專案一個 loopback server,探索檔與 VS Code 版共用 -->
         <postStartupActivity implementation="com.properworkstudio.codewalk.mcp.McpServerStartup"/>
         <!-- URI 開啟沒帶 project 參數、多個專案都有該導讀時,選最近聚焦的專案 -->

@@ -25,9 +25,15 @@ import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.JBColor
+import com.properworkstudio.codewalk.askagent.AskAgentNudge
+import com.properworkstudio.codewalk.askagent.IdeAskAgentHost
+import com.properworkstudio.codewalk.askagent.ResolvedAskAgentTarget
+import com.properworkstudio.codewalk.askagent.actionDisplayName
+import com.properworkstudio.codewalk.askagent.askAgentTargetMessage
+import com.properworkstudio.codewalk.askagent.deliverAskAgent
+import com.properworkstudio.codewalk.askagent.resolveAskAgentTarget
 import com.properworkstudio.codewalk.protocol.AnchorReport
 import com.properworkstudio.codewalk.protocol.AnchorStatus
-import com.properworkstudio.codewalk.protocol.AskAgentOutcome
 import com.properworkstudio.codewalk.protocol.HostToWebviewMessage
 import com.properworkstudio.codewalk.protocol.SnippetPreviewResult
 import com.properworkstudio.codewalk.protocol.WebviewToHostMessage
@@ -38,6 +44,8 @@ import com.properworkstudio.codewalk.schema.CodewalkItem
 import com.properworkstudio.codewalk.schema.ValidationResult
 import com.properworkstudio.codewalk.schema.isHttpUrl
 import com.properworkstudio.codewalk.schema.scoreQuiz
+import com.properworkstudio.codewalk.settings.AskAgentTargetListener
+import com.properworkstudio.codewalk.settings.CodeWalkSettings
 import com.properworkstudio.codewalk.theme.currentEditorKind
 import com.properworkstudio.codewalk.theme.currentEditorTheme
 import com.properworkstudio.codewalk.theme.currentThemeVars
@@ -97,6 +105,7 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
                     when (message) {
                         is WebviewToHostMessage -> handle(message)
                         ThemeRefresh -> sendTheme()
+                        AskAgentTargetRefresh -> sendAskAgentTarget()
                         is OpenFromUri -> handleOpenFromUri(message)
                     }
                 } catch (e: CancellationException) {
@@ -109,6 +118,8 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
         val connection = ApplicationManager.getApplication().messageBus.connect(cs)
         connection.subscribe(LafManagerListener.TOPIC, LafManagerListener { onThemeChanged() })
         connection.subscribe(EditorColorsManager.TOPIC, EditorColorsListener { onThemeChanged() })
+        // 設定是 IDE 層級:任一視窗改了,每個專案的按鈕文字都要跟著變(jetbrains-integration「設定套用到所有專案視窗」)
+        connection.subscribe(AskAgentTargetListener.TOPIC, AskAgentTargetListener { inbox.trySend(AskAgentTargetRefresh) })
     }
 
     /** 由工具視窗建立 webview 後呼叫;之後的訊息都送到這個面板。 */
@@ -198,6 +209,7 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
             WebviewToHostMessage.WebviewReady -> {
                 ready = true
                 sendTheme()
+                sendAskAgentTarget()
                 sendFileList()
                 val pending = pendingOpen
                 pendingOpen = null
@@ -248,23 +260,25 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
         CopyPasteManager.getInstance().setContents(StringSelection(content))
     }
 
-    /**
-     * JetBrains 版在 change ① 沒有可送的 chat 目標:`chat` 一律改寫剪貼簿並回報
-     * `chatUnavailable`,webview 顯示既有的「已改為複製」提示(design.md 決策 6)。
-     */
+    /** 每次都從設定重新解析:action 的顯示名稱可能隨外掛安裝或移除而變。 */
+    private fun currentAskAgentTarget(): ResolvedAskAgentTarget =
+        resolveAskAgentTarget(CodeWalkSettings.getInstance().state, ::actionDisplayName)
+
+    private fun sendAskAgentTarget() {
+        post(askAgentTargetMessage(currentAskAgentTarget()))
+    }
+
+    /** 依送出目標交付;從未設定目標的讀者第一次按送出目標出口時,另外提示設定入口(design.md 決策 8)。 */
     private suspend fun handleAskAgent(destination: String, selection: String?) {
         val walk = currentWalk ?: return
         val walkPath = currentWalkPath ?: return
         val prompt = buildAskAgentPrompt(walk, walkPath, root, stepIndex, currentStepStatus(), selection, text)
-        val outcome = try {
-            copyToClipboard(prompt)
-            if (destination == "chat") AskAgentOutcome.CHAT_UNAVAILABLE else AskAgentOutcome.CLIPBOARD
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            AskAgentOutcome.FAILED
+        val result = deliverAskAgent(destination, currentAskAgentTarget(), prompt, IdeAskAgentHost(project))
+        post(result)
+        val nudge = AskAgentNudge.getInstance()
+        if (destination == "target" && nudge.claim(CodeWalkSettings.getInstance().state.target)) {
+            withContext(Dispatchers.EDT) { nudge.show(project) }
         }
-        post(HostToWebviewMessage.AskAgentResult(outcome))
     }
 
     private fun handleQuizSubmitted(answers: List<Double>) {
@@ -415,6 +429,9 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
 
     /** 主題變動後重送 `themeChanged` 的內部事件,走同一個佇列以免和其他訊息交錯。 */
     private data object ThemeRefresh
+
+    /** 送出目標設定變更後重送 `askAgentTarget` 的內部事件。 */
+    private data object AskAgentTargetRefresh
 
     /** [openFromUri] 丟進佇列的請求。 */
     private data class OpenFromUri(val absPath: String, val stepIndex: Int?)

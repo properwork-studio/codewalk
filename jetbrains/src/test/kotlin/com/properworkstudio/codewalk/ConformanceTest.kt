@@ -227,6 +227,18 @@ class ConformanceTest {
     }
 
     @TestFactory
+    fun terminalText(): List<DynamicTest> = caseDirs("terminal-text").map { dir ->
+        DynamicTest.dynamicTest(dir.fileName.toString()) {
+            val text = readJson(dir.resolve("input.json")).jsonObject.getValue("text").jsonPrimitive.content
+            val actual = buildJsonObject {
+                put("sanitized", sanitizeForTerminal(text))
+                put("singleLine", toSingleLine(text))
+            }
+            assertJsonEquals(readJson(dir.resolve("expected.json")), actual, dir.fileName.toString())
+        }
+    }
+
+    @TestFactory
     fun mcpDiscovery(): List<DynamicTest> = caseDirs("mcp-discovery").map { dir ->
         DynamicTest.dynamicTest(dir.fileName.toString()) {
             val input = readJson(dir.resolve("input.json")).jsonObject

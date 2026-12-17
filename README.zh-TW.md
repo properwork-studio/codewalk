@@ -24,7 +24,7 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 
 在 VS Code 的 Extensions 面板搜尋 `CodeWalk`。裝完左側活動列會多一個路徑圖示。
 
-**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。閱讀進度一樣會記住；用 Find Action 執行 **自檢這份導讀**，問題會列在底部的 `CodeWalk Self-Check` 工具視窗。唯讀的 MCP server 在 JetBrains IDE 一樣可用（見[「跟 agent 一起用」](#跟-agent-一起用)）。在終端機開啟導讀一樣可以（見[「跟 agent 一起用」](#跟-agent-一起用)）。把選取內容送到編輯器的 chat 目前只有 VS Code 版支援——在 JetBrains IDE 裡會改為複製到剪貼簿。
+**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。閱讀進度一樣會記住；用 Find Action 執行 **自檢這份導讀**，問題會列在底部的 `CodeWalk Self-Check` 工具視窗。唯讀的 MCP server 在 JetBrains IDE 一樣可用（見[「跟 agent 一起用」](#跟-agent-一起用)）。在終端機開啟導讀一樣可以（見[「跟 agent 一起用」](#跟-agent-一起用)）。框選內容問 AI 也能用：預設複製到剪貼簿，也可以改送進終端機或 AI 外掛（見[「跟 agent 一起用」](#跟-agent-一起用)）。
 
 **2. 準備一份導讀**
 
@@ -63,6 +63,28 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 CodeWalk 假設你讀 code 的時候旁邊就有一個 AI agent，並把兩者接在一起，共三個方向。
 
 **針對正在讀的東西發問。** 在面板裡框選任何文字（敘述或程式碼都可以），會浮出兩顆按鈕。一顆把組好的 prompt 填進編輯器的 chat——只填入、不自動送出，你可以先改再送；另一顆把同一段 prompt 複製到剪貼簿給終端機的 agent 用。兩者的 prompt 都會帶上你框選的內容，加上目前這一步的標題、敘述與 `file:line`，所以你不必再重新交代自己讀到哪。編輯器沒有對應的 chat 指令時（例如較舊版的 Cursor），會自動退回剪貼簿。
+
+**選擇提問送去哪裡。** 第一顆按鈕會送到你的「送出目標」，在 VS Code 設定裡用 `codewalk.askAgent.target` 指定，按鈕文字會跟著變。不管送到哪裡，提問都只會填入，不會有人替你按 Enter。
+
+| `codewalk.askAgent.target` | 按鈕 | 會發生什麼 |
+|---|---|---|
+| `chat`（預設） | 送進 Chat | 填進編輯器內建 chat 的輸入框，行為如上所述。 |
+| `terminal` | 送進終端機 | 把提問打進目前選取的終端機分頁，適合在那裡跑 Claude Code 或 Codex 的人。VS Code 無從得知終端機裡的程式能不能安全接收多行貼上，所以換行會變成空白，提問以單行送達。導讀標題裡夾帶的跳脫序列等控制字元會先被移除。沒有開啟的終端機時改為複製到剪貼簿，並告訴你原因。 |
+| `command` | 送進〈標籤〉 | 先把提問複製到剪貼簿，再不帶參數執行 `codewalk.askAgent.commandId` 指定的命令，讓你在它開啟的畫面貼上。命令不存在或執行失敗時退回剪貼簿並說明原因。 |
+
+AI 擴充套件有自己的面板時，到「喜好設定：開啟鍵盤快速鍵」找出開啟它的命令（按右鍵 →「複製命令 ID」），然後：
+
+```jsonc
+// settings.json
+"codewalk.askAgent.target": "command",
+"codewalk.askAgent.commandId": "workbench.action.chat.open",
+"codewalk.askAgent.commandLabel": "Chat" // 按鈕顯示「送進 Chat」；留空則顯示「送進命令」
+```
+
+JetBrains IDE 的送出目標在 **Settings → Tools → CodeWalk** 設定，所有專案視窗共用。預設是剪貼簿，第一次使用時會跳出一則通知，附上這個設定頁的連結，只提醒一次。其他選項：
+
+- **終端機**：把提問打進目前選取的 Terminal 分頁。在 classic terminal 裡，如果分頁中的程式接受 bracketed paste（zsh、bash 5.1 以上、fish 和多數 AI CLI），多行提問會整段貼進去；不接受的話什麼都不打，改為複製到剪貼簿。2025.x 的新版終端機則和 VS Code 一樣，換行會變成空白。貼進 classic terminal 要經過剪貼簿，所以會蓋掉你原本複製的內容。
+- **IDE action**：先複製提問，再執行一個 IDE action（例如開啟 AI 外掛對話視窗的那個），讓你貼上。在 **自訂 action ID** 填入 action ID，按鈕會顯示該 action 自己的名稱。action 不存在或無法執行時退回剪貼簿，並說明原因。
 
 **用 URI 直接開啟導讀。** 產生導讀的那一方可以順手幫你開起來：
 

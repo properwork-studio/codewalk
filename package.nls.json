@@ -5,5 +5,11 @@
   "command.nextStep.title": "CodeWalk: Next Step",
   "command.prevStep.title": "CodeWalk: Previous Step",
   "command.revealCurrentStep.title": "CodeWalk: Reveal Current Step",
-  "command.selfCheckWalk.title": "CodeWalk: Self-Check Walk"
+  "command.selfCheckWalk.title": "CodeWalk: Self-Check Walk",
+  "config.askAgent.target.description": "Where **Send to …** in the walk panel delivers the prompt. The prompt is only filled in, never sent — you review it and press Enter yourself. **Copy prompt** always copies to the clipboard.",
+  "config.askAgent.target.chat": "Fill the editor's built-in Chat input.",
+  "config.askAgent.target.terminal": "Type into the active terminal tab as a single line (line breaks become spaces; Enter is never pressed). Falls back to the clipboard when no terminal is open.",
+  "config.askAgent.target.command": "Copy the prompt, then run the command in `#codewalk.askAgent.commandId#` (without arguments) so you can paste it there.",
+  "config.askAgent.commandId.description": "Command ID to run when `#codewalk.askAgent.target#` is `command`, e.g. the command that opens your AI tool's input. Find IDs via **Preferences: Open Keyboard Shortcuts** → right-click → **Copy Command ID**.",
+  "config.askAgent.commandLabel.description": "Name shown on the button when `#codewalk.askAgent.target#` is `command` (e.g. `Codex` shows **Send to Codex**). Leave empty to show **Send to command**."
 }

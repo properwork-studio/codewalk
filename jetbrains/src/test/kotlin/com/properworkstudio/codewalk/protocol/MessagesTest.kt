@@ -35,8 +35,8 @@ class MessagesTest {
         assertEquals(WebviewToHostMessage.ClearAttempt("/a.json"), parse("""{"type":"clearAttempt","path":"/a.json"}"""))
         assertEquals(WebviewToHostMessage.CopyRegenerateHint, parse("""{"type":"copyRegenerateHint"}"""))
         assertEquals(
-            WebviewToHostMessage.AskAgent("chat", "foo"),
-            parse("""{"type":"askAgent","destination":"chat","selection":"foo"}"""),
+            WebviewToHostMessage.AskAgent("target", "foo"),
+            parse("""{"type":"askAgent","destination":"target","selection":"foo"}"""),
         )
         assertEquals(WebviewToHostMessage.AskAgent("clipboard", null), parse("""{"type":"askAgent","destination":"clipboard"}"""))
         assertEquals(WebviewToHostMessage.ResumeWalk("/a.json"), parse("""{"type":"resumeWalk","path":"/a.json"}"""))
@@ -56,7 +56,8 @@ class MessagesTest {
         assertNull(parse("""{"type":"jumpToSnippet","stepIndex":1}"""))
         assertNull(parse("""{"type":"clearAttempt","path":null}"""))
         assertNull(parse("""{"type":"askAgent","destination":"terminal"}"""))
-        assertNull(parse("""{"type":"askAgent","destination":"chat","selection":null}"""))
+        assertNull(parse("""{"type":"askAgent","destination":"chat"}"""))
+        assertNull(parse("""{"type":"askAgent","destination":"target","selection":null}"""))
         assertNull(parse("""{"type":"resumeWalk","path":true}"""))
     }
 
@@ -123,8 +124,24 @@ class MessagesTest {
         )
         assertEquals(Json.parseToJsonElement("""{"type":"themeChanged","theme":null,"kind":"light"}"""), json(HostToWebviewMessage.ThemeChanged(null, "light")))
         assertEquals(
-            Json.parseToJsonElement("""{"type":"askAgentResult","outcome":"chatUnavailable"}"""),
-            json(HostToWebviewMessage.AskAgentResult(AskAgentOutcome.CHAT_UNAVAILABLE)),
+            Json.parseToJsonElement("""{"type":"askAgentResult","outcome":"clipboard"}"""),
+            json(HostToWebviewMessage.AskAgentResult(AskAgentOutcome.CLIPBOARD)),
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"type":"askAgentResult","outcome":"fallback","reason":"commandNotFound","name":"Junie"}"""),
+            json(HostToWebviewMessage.AskAgentResult(AskAgentOutcome.FALLBACK, AskAgentFallbackReason.COMMAND_NOT_FOUND, "Junie")),
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"type":"askAgentResult","outcome":"commandOpened","name":"Junie"}"""),
+            json(HostToWebviewMessage.AskAgentResult(AskAgentOutcome.COMMAND_OPENED, name = "Junie")),
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"type":"askAgentTarget","kind":"clipboard"}"""),
+            json(HostToWebviewMessage.AskAgentTarget(AskAgentTargetKind.CLIPBOARD)),
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"type":"askAgentTarget","kind":"command","name":"Junie"}"""),
+            json(HostToWebviewMessage.AskAgentTarget(AskAgentTargetKind.COMMAND, "Junie")),
         )
     }
 }

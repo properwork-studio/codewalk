@@ -183,12 +183,30 @@ data class ResolvedEditorTheme(val name: String, val kind: String, val tokenColo
     }
 }
 
-/** `askAgent` 的實際結果。 */
+/** `askAgent` 的實際結果,對應 TS 的 `AskAgentOutcome`;各值的意義見該型別的 JSDoc。 */
 enum class AskAgentOutcome(val wire: String) {
-    CHAT("chat"),
+    DELIVERED("delivered"),
+    COMMAND_OPENED("commandOpened"),
     CLIPBOARD("clipboard"),
-    CHAT_UNAVAILABLE("chatUnavailable"),
+    FALLBACK("fallback"),
     FAILED("failed"),
+}
+
+/** `fallback` 的原因,對應 TS 的 `AskAgentFallbackReason`。 */
+enum class AskAgentFallbackReason(val wire: String) {
+    CHAT_UNAVAILABLE("chatUnavailable"),
+    NO_TERMINAL("noTerminal"),
+    PASTE_UNSAFE("pasteUnsafe"),
+    COMMAND_NOT_FOUND("commandNotFound"),
+    COMMAND_FAILED("commandFailed"),
+}
+
+/** 送出目標種類,對應 TS 的 `AskAgentTargetKind`。JetBrains 版不會送 `CHAT`(沒有內建 Chat)。 */
+enum class AskAgentTargetKind(val wire: String) {
+    CHAT("chat"),
+    TERMINAL("terminal"),
+    CLIPBOARD("clipboard"),
+    COMMAND("command"),
 }
 
 /**
@@ -255,10 +273,26 @@ sealed class HostToWebviewMessage {
         }
     }
 
-    data class AskAgentResult(val outcome: AskAgentOutcome) : HostToWebviewMessage() {
+    /** `reason` 只在 `FALLBACK` 時帶;`name` 是外部文字(action 顯示名稱),webview 原樣顯示。 */
+    data class AskAgentResult(
+        val outcome: AskAgentOutcome,
+        val reason: AskAgentFallbackReason? = null,
+        val name: String? = null,
+    ) : HostToWebviewMessage() {
         override fun toJson() = buildJsonObject {
             put("type", "askAgentResult")
             put("outcome", outcome.wire)
+            reason?.let { put("reason", it.wire) }
+            name?.let { put("name", it) }
+        }
+    }
+
+    /** 目前的送出目標,webview 據此組按鈕文字;webviewReady 後與設定變更時送出。 */
+    data class AskAgentTarget(val kind: AskAgentTargetKind, val name: String? = null) : HostToWebviewMessage() {
+        override fun toJson() = buildJsonObject {
+            put("type", "askAgentTarget")
+            put("kind", kind.wire)
+            name?.let { put("name", it) }
         }
     }
 }
@@ -328,7 +362,7 @@ fun parseWebviewToHostMessage(data: JsonElement): WebviewToHostMessage? {
         "copyRegenerateHint" -> WebviewToHostMessage.CopyRegenerateHint
         "askAgent" -> {
             val destination = str("destination")
-            if (destination != "chat" && destination != "clipboard") return null
+            if (destination != "target" && destination != "clipboard") return null
             val selection = d["selection"]
             if (selection != null && !selection.isJsString()) return null
             WebviewToHostMessage.AskAgent(destination, selection.jsStringOrNull())

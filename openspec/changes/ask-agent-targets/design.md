@@ -118,7 +118,7 @@ bracketed paste 的保護來自終端機把貼上內容包在 `ESC[200~` 和 `ES
 |---|---|---|---|
 | VS Code | 預期讀不到(extension API 沒有暴露 xterm 的 modes),由 spike S1 確認 | — | `window.activeTerminal.sendText(line, false)` |
 | JetBrains classic(JediTerm) | spike S2 | widget 本身的 paste 實作,由它負責包控制序列 | `TtyConnector.write(line)` |
-| JetBrains reworked(2025.x) | spike S3 | reworked terminal 的 paste API | 該版的 send text API |
+| JetBrains reworked(2025.x) | 只能靠反射讀 internal 欄位,不採用(S3) | — | `TerminalWidget.getTtyConnector().write(line)` |
 
 - **「目前選取的終端機分頁」**:
   - VS Code 取 `window.activeTerminal`。
@@ -164,8 +164,9 @@ grill-me 的未決事項 3 在此定案:不做額外提示。理由:
   - 先查存在,才分得出 notFound 與 failed;只靠 `executeCommand` 拋出的錯誤字串判斷太脆弱。
 - **JetBrains**:
   - 用 `ActionManager.getAction(id)` 判斷 action 是否存在。
-  - 在 EDT 上以專案視窗的 `DataContext` 呼叫 `ActionUtil.invokeAction`。
-  - `update()` 後 presentation 不是 enabled 的話,視為 `commandFailed`。
+  - 在 EDT 上以專案主視窗為 context component 呼叫 `ActionManager.tryToExecute`。
+  - 它會先跑 `update()`,presentation 不是 enabled 時把回傳的 callback 設為 rejected,這種情況視為 `commandFailed`。5 秒內沒有結果也視為 `commandFailed`,避免卡住訊息佇列。
+  - 不用 `ActionUtil.invokeAction`:它沒有回傳值,呼叫端分不出成功或停用。
 - **`name` 的來源**:VS Code 用 `commandLabel`,沒填就不帶;JetBrains 用 action 的 `templatePresentation.text`。
 
 ### 決策 8:JetBrains 未設定時的提示
@@ -199,11 +200,33 @@ grill-me 的未決事項 3 在此定案:不做額外提示。理由:
 ## Spike(實作前先做,結果回填本節)
 
 - **S1 VS Code**:確認 extension API(含 `Terminal.state`、shell integration)讀不讀得到 xterm 的 bracketed paste 模式。預期讀不到,結論就是 VS Code 一律走單行。
+  - **結論(2026-12-17)**:讀不到,VS Code 一律走單行。
+    - `@types/vscode` 1.90 的 `TerminalState` 只有 `isInteractedWith`;較新版本多了 `shell`,同樣不含 xterm 的 DECSET 模式。
+    - shell integration(`TerminalShellIntegration`)只提供 cwd 與命令執行,不提供模式。
+    - proposed API 也沒有對應功能,而且上架的 extension 本來就不能啟用 proposed API。
 - **S2 JetBrains classic**:在 2024.2 的 JediTerm 上確認:
   - 能不能以公開 API 讀到 bracketed paste 模式。
   - widget 的 paste 實作能不能由程式呼叫。
   - 兩者都可以才走多行,否則走單行。
+  - **結論(2026-12-17,IDEA Community 2024.2.6 沙盒)**:兩者都可以,classic terminal 走多行。
+    - 讀模式:`TerminalToolWindowManager.getWidgetByContent(selectedContent)` 取得 `JBTerminalWidget`,把 `widget.terminal` 轉型成 `JediTerminal`,呼叫 `isModelEnabled(TerminalMode.BracketedPasteMode)`。這是公開方法,但只在 `JediTerminal` 上,`Terminal` 介面沒有。zsh 提示字元下讀到 `true`,執行 `cat` 時讀到 `false`。
+    - 呼叫 paste:`widget.terminalPanel.actions` 裡的 Paste 是 `TerminalAction`,`actionPerformed(null)` 會走 `TerminalPanel.pasteFromClipboard`,依模式包 `ESC[200~`/`ESC[201~`。zsh 下兩行停在輸入區沒有執行,`cat` 下逐行印回,行為符合預期。
+    - 群 8 要處理的兩點:
+      - Paste 只讀剪貼簿,走多行會覆寫讀者的剪貼簿,和命令目標的代價相同。
+      - spike 以 mnemonic `VK_P` 找出 Paste,太脆弱。正式實作改比對 `getPasteActionPresentation()` 的名稱,找不到就降級為單行。上述 API 有沒有被標成 deprecated 或 internal,以 `verifyPlugin` 為準。
 - **S3 JetBrains reworked**:在 2025.2 以上的 reworked terminal 上確認同樣兩點。如果需要的 API 是 `@ApiStatus.Experimental`,以 `verifyPlugin` 的結果決定能不能用;不能用就走單行。
+  - **結論(2026-12-17,IDEA Community 2025.2.6.5 沙盒,`runIde2025`)**:reworked terminal 走單行,寫入只用公開介面。
+    - 多行**技術上可行但不採用**。
+      - 以 DataContext 的字串 key `"TerminalInput"` 取得 `com.intellij.terminal.frontend.TerminalInput`。
+      - 讀模式要經過私有欄位 `sessionModel`,它的型別 `TerminalSessionModel` 標了 `@ApiStatus.Internal`。
+      - `sendBracketedString` 依模式包控制序列,不經剪貼簿;zsh 和 `cat` 兩種情況都符合預期。
+      - 這些類別都在 terminal 外掛的 content module `intellij.terminal.frontend` 裡,以 2024.2 編譯的本專案只能用反射取得。
+    - `verifyPlugin` 對 2024.2 與 2026.3.1 都判定 Compatible,但它看不到反射呼叫,不能為上面那條路背書。依本節規則,改走單行。
+    - 單行:`TerminalToolWindowManager.findWidgetByContent(selectedContent)` 取得 `TerminalWidget`,呼叫 `getTtyConnector()?.write(toSingleLine(prompt))`。
+      - 這是公開介面,2024.2 也有,沒有 Internal 或 Experimental 標記。
+      - 在 reworked terminal 實測：文字停在輸入區，沒有執行。
+      - `ttyConnector` 為 null 時回報 `noTerminal`。
+    - 群 8 判斷分頁類型的方式:`TerminalToolWindowManager.getWidgetByContent` 拿得到 `JBTerminalWidget` 的,就是 classic,走 S2 的多行;其餘走上述單行。
 - **S4 AI 外掛的 action ID**:在 2025.x 上安裝 AI Assistant、Junie、GitHub Copilot、Claude Code 外掛,記錄各自「開啟對話視窗」的 action ID,確認觸發後真的會開啟輸入區,再寫入 `AskAgentPresets.kt`。驗證不過的工具不列入清單。
 
 ## Risks / Trade-offs
