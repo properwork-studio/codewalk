@@ -9,7 +9,7 @@
 - **問 AI 可設定送出目標**：設定 `codewalk.askAgent.target` 選擇送進 chat（預設）、終端機，或任何 VS Code 命令（`codewalk.askAgent.commandId`，按鈕文字可用 `codewalk.askAgent.commandLabel` 自訂）。送進終端機前會濾掉控制字元，避免導讀內容夾帶的控制序列被終端機執行
 - **跨編輯器讓位**：同一個 repo 同時在 VS Code 與 JetBrains IDE 開啟時，由先啟動的一方提供 MCP 服務，另一方明確回報而不默默搶走
 
-## [JetBrains 0.1.0] - 未發佈
+## [JetBrains 0.1.0] - 2026-12-17
 
 JetBrains 版首次發佈，支援 IntelliJ IDEA、PyCharm 等 2024.2 以後的 JetBrains IDE。版本號與 VS Code 版各自獨立；plugin ID `com.properworkstudio.codewalk` 永久不改。
 

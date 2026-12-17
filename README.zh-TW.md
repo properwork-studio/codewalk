@@ -24,7 +24,7 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 
 在 VS Code 的 Extensions 面板搜尋 `CodeWalk`。裝完左側活動列會多一個路徑圖示。
 
-**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。閱讀進度一樣會記住；用 Find Action 執行 **自檢這份導讀**，問題會列在底部的 `CodeWalk Self-Check` 工具視窗。唯讀的 MCP server 在 JetBrains IDE 一樣可用（見[「跟 agent 一起用」](#跟-agent-一起用)）。在終端機開啟導讀一樣可以（見[「跟 agent 一起用」](#跟-agent-一起用)）。框選內容問 AI 也能用：預設複製到剪貼簿，也可以改送進終端機或 AI 外掛（見[「跟 agent 一起用」](#跟-agent-一起用)）。
+**用 JetBrains IDE？** IntelliJ IDEA、PyCharm 等 2024.2 以上的 JetBrains IDE 也能用。目前先以 zip 提供（Marketplace 上架審核中）：到 Settings → Plugins → ⚙️ → **Install Plugin from Disk…**，選從 [GitHub Releases](https://github.com/properwork-studio/codewalk/releases/tag/jetbrains-v0.1.0) 下載的 `codewalk-<版本>.zip`，重啟 IDE 後右側會出現 `CodeWalk` 工具視窗。上架後改從 Marketplace 安裝，已裝的會自動接上更新。閱讀進度一樣會記住；用 Find Action 執行 **自檢這份導讀**，問題會列在底部的 `CodeWalk Self-Check` 工具視窗。唯讀的 MCP server 在 JetBrains IDE 一樣可用（見[「跟 agent 一起用」](#跟-agent-一起用)）。在終端機開啟導讀一樣可以（見[「跟 agent 一起用」](#跟-agent-一起用)）。框選內容問 AI 也能用：預設複製到剪貼簿，也可以改送進終端機或 AI 外掛（見[「跟 agent 一起用」](#跟-agent-一起用)）。
 
 **2. 準備一份導讀**
 
