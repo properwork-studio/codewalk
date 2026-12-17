@@ -160,7 +160,8 @@
 
 ## 9. 驗證通過
 
-- [ ] 9.1(AFK)跑完所有自動化檢查。
+- [x] 9.1(AFK)跑完所有自動化檢查。
+  - 結果(2026-12-17):`pnpm test` 730 項通過;`./gradlew test` 通過;`verifyPlugin` 在 2024.2 與 2026.3 都相容，只剩兩個原本就有的 deprecated 用法;anchor 全部相符;`pnpm format` 沒有 diff。
   - **驗證**:`pnpm test`、`cd jetbrains && ./gradlew test verifyPlugin`、`pnpm relocate-anchors` 全綠,`pnpm format` 之後沒有 diff。
 - [x] 9.2(HITL)VS Code 手動驗證 checklist。用 `pnpm package` 打包 VSIX 安裝(F5 dev host 目前失效),逐一確認:
   - 預設送進 Chat。
@@ -176,6 +177,10 @@
   - 終端機的三種情況。
   - 兩個專案視窗的設定同步。
   - 控制序列注入測試。
+  - **延後(2026-12-17)**:使用者決定先歸檔，不在本 change 實測。以上行為目前只有單元測試與 conformance fixture 涵蓋。
+    - 補測時優先做兩項：終端機三種情況、控制序列注入。
+    - 注入測試的做法：自備一份導讀，在標題與 narration 裡夾 `\u001b[201~echo PWNED` 和 `\u009b201~`,終端機停在 zsh 時送出，確認沒有東西被執行。
+    - 已實測過的部分:1.4 的 Copilot 與 Claude Code 預設工具(2025.2)。
 
 ## Workflow follow-up
 

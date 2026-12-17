@@ -48,6 +48,7 @@
 | 接續入口、頁面重新載入還原、自檢動作與結果工具視窗 | —(手動 checklist:`openspec/changes/archive/2026-12-17-reading-progress/tasks.md` 6.1,`runIde`/`runPyCharm`) | ❌ 無 |
 | URI 參數解析與路徑逸出、探索檔路徑、MCP 工具回傳形狀 | `ConformanceTest.kt` + `tests/conformance.test.ts`(`open-uri/`、`workspace-path/`、`mcp-discovery/`、`agent-tools/`) | ⚠️ 部分 |
 | 專案路由、MCP JSON-RPC 往返 | `ProjectRoutingTest.kt`、`mcp/McpProtocolTest.kt`(Kotlin 單元) | ⚠️ 部分 |
+| 問 AI 送出目標(設定頁、提示、終端機三種情況、控制序列注入) | `AskAgentDeliveryTest.kt`、`CodeWalkSettingsTest.kt`(單元);實機 checklist `openspec/changes/archive/2026-12-17-ask-agent-targets/tasks.md` 9.3 **延後未測** | ❌ 無 |
 | URI 開啟實機、跨編輯器讓位、Claude Code 連線 | —(手動 checklist:`openspec/changes/archive/2026-12-17-jetbrains-agent-bridge/tasks.md` 6.1,IDEA 已測、PyCharm 未測) | ❌ 無 |
 
 ## 已知限制與技術債
@@ -55,6 +56,8 @@
 - 同時執行多個 JetBrains IDE 行程時,URI 只會送到其中一個(內建 server 只有第一個在 63342,其餘 63343 起;`jetbrains://` 取決於作業系統綁定);收到的 IDE 沒開該專案時以通知告知,不會靜默失敗(2026-12-17)
 - `jetbrains-agent-bridge` 的實機驗證只在 IntelliJ IDEA 跑過,PyCharm 未測(2026-12-17)
 - 自檢結果選取後只開到導讀檔開頭,不跳到 JSON 路徑對應的位置;與 VS Code 版 Problems 面板的限制相同(2026-12-17)
+- `ask-agent-targets` 的 JetBrains 實機驗證(9.3)延後未做;只實測過 Copilot、Claude Code 兩個預設工具在 2025.2 會開啟(2026-12-17)
+- 預設 AI 工具中的 AI Assistant、Junie 需付費帳號,action ID 依 plugin.xml 收錄、未實測(2026-12-17)
 - 頁面細節狀態只存在記憶體,關掉 IDE 後只剩閱讀進度(步驟),展開的術語與捲動位置不保留——與 VS Code 版行為一致(2026-12-17)
 - 尚未上架 Marketplace:目前以 zip 從磁碟安裝;Marketplace 描述的雙語與 plugin 簽章待上架前處理(2026-12-16)
 - color scheme 對照只用跨語言通用的 key,上色比編輯器粗一些(例如 Java 專屬的語意分類不對應)(2026-12-16)
@@ -66,3 +69,4 @@
 - 2026-12-16 `add-jetbrains-player-core` 新增 `jetbrains-integration` capability 與 JetBrains 版:Kotlin host(`jetbrains/`)以 JCEF 載入與 VS Code 版同一份 webview,透過 `acquireVsCodeApi` shim 說同一套協定,`ui/` 零修改;支援導讀列表、逐步導覽、跳轉、錨驗證、snippet 預覽、ref 漂移、quiz 與作答紀錄、ask-agent 退回剪貼簿、IDE 主題與 color scheme 配色、介面雙語、四個 IDE 動作。兩份 host 以一致性 fixture 防漂移,新增 repo 第一支 CI(含 `verifyPlugin` 對 2024.2 與最新正式版)。手動驗證時修正 Light 主題下術語卡變成深底(hover widget 改接 popup 色);verify 時修正讀不到 color scheme 時主題訊息送不出去
 - 2026-12-17 `reading-progress` JetBrains 版補上閱讀進度與自檢:`ProgressStore` 跨 IDE 重啟留存進度並在列表顯示接續入口;shim 新增 `setState` 通道(200ms 節流),頁面重新載入時由 host 注入還原;自檢核心移植成 Kotlin,TS 端 `checkRef` 改吃可注入的 git 查詢,新增 16 案 `tests/conformance/selfcheck/` fixture 讓兩版判定對齊;新增「自檢導讀」動作與 `CodeWalk Self-Check` 結果工具視窗(靜態宣告、第一次自檢才顯示,避開 internal 的動態註冊 API)
 - 2026-12-17 `jetbrains-agent-bridge` JetBrains 版補上 URI 開啟與 MCP 查詢:URI 走 IDE 內建 server 的 `/api/codewalk/open`(主要)與 `jetbrains://…/codewalk/open`,新增 `project` 參數與多專案路由(最近聚焦優先);手寫最小 JSON-RPC MCP server(JDK `HttpServer`),探索檔與 VS Code 版共用、跨編輯器先到先服務;URI 解析、路徑逸出、探索檔 hash、工具回傳形狀納入一致性 fixture
+- 2026-12-17 `ask-agent-targets` 新增 Tools → CodeWalk 設定頁(app 層級,所有專案視窗即時同步):問 AI 可送到剪貼簿(預設)、終端機(classic 在 bracketed paste 開啟時以多行貼上,其餘單行;Terminal plugin 為選用相依)、預設 AI 工具或自訂 action(`tryToExecute`,5 秒逾時);未設定時第一次使用以通知提示一次設定入口
