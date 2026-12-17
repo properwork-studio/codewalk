@@ -1,6 +1,6 @@
 # 發布檢查清單
 
-> **最新發布(2026-12-17)。** v0.4.0 上線於 VS Code Marketplace 與 Open VSX(首次發布 2026-08-09,v0.1.1);JetBrains 版 0.1.0 已送 Marketplace 審核,zip 掛在 GitHub Release。
+> **最新發布(2026-12-17)。** v0.4.0 上線於 VS Code Marketplace 與 Open VSX(首次發布 2026-08-09,v0.1.1);JetBrains 版 0.1.0 已送 Marketplace 審核,zip 掛在 GitHub Release;`codewalk-check` CLI 0.1.0 首次發佈到 npm。
 > 決策背景見 `openspec/decisions.md` 的「發佈已定案」。
 
 ## 上線狀態
@@ -12,7 +12,7 @@
 | GitHub | tag `v0.4.0` | [properwork-studio/codewalk](https://github.com/properwork-studio/codewalk) |
 | JetBrains Marketplace | 0.1.0 審核中(2026-12-17 上傳,顯示名稱「CodeWalk Reader」) | plugin ID `com.properworkstudio.codewalk`(見下方「JetBrains 版」) |
 | GitHub Release(JetBrains zip) | `jetbrains-v0.1.0` | [codewalk-0.1.0.zip](https://github.com/properwork-studio/codewalk/releases/tag/jetbrains-v0.1.0) |
-| npm(`codewalk-check` CLI) | 尚未發布 | [@properworkstudio/codewalk-check](https://www.npmjs.com/package/@properworkstudio/codewalk-check)(`add-walk-selfcheck`,`cli/package.json` 已備妥,待註冊 `@properworkstudio` scope 後首次發佈) |
+| npm(`codewalk-check` CLI) | 0.1.0(2026-12-17 首次發佈) | [@properworkstudio/codewalk-check](https://www.npmjs.com/package/@properworkstudio/codewalk-check)(`npx @properworkstudio/codewalk-check <導讀>`) |
 
 安裝:`code --install-extension properworkstudio.codewalk-reader`
 
@@ -27,10 +27,9 @@
 - extension 改 UI 文案、修 bug、加播放器功能 → **不必**動 CLI 版本
 - `.codewalk.json` 格式合約變動(`shared/schema.ts` 欄位改名/刪除/新增必填)→ CLI 與 extension **都要**跟著 bump,因為 CLI 依賴同一份 `validateCodewalk`
 
-**首次發佈前置作業(HITL,只需做一次)**:
+**首次發佈(2026-12-17 已完成)**:npm organization `properworkstudio` 已建立(npm 帳號是 `properwork-studio`,有連字號,與 scope 名稱不同);`cli/package.json` 的 `publishConfig.access: "public"` 讓 scoped 套件公開。
 
-1. 到 npm 註冊 `@properworkstudio` organization/scope(尚未做)
-2. `cd cli && npm publish`(`cli/package.json` 的 `publishConfig.access: "public"` 已設定,scoped 套件預設是 private)
+**發佈會先進暫存區(staged publishing)**:`npm publish` 後新版本不會立刻上線,首次發佈時 registry 會先掛一個 `0.0.0-stage` 佔位版本。0.1.0 是過了幾分鐘(npm 跑完驗證與惡意程式掃描)後自動成為 `latest`,沒有手動核准。若久久沒上線,用 npm CLI 11.15+ 查暫存狀態:`npx npm@11 stage list`,必要時 `npx npm@11 stage approve <stage-id>`(需 2FA)。本機內建的 npm 10 沒有 `stage` 指令。帳號開了 2FA,`npm publish` 要帶 `--otp=<驗證碼>`。
 
 **之後每次發佈 CLI 新版**:
 
@@ -40,8 +39,10 @@
 pnpm build
 # 3. 端到端跑一次確認可執行
 node cli/dist/index.js .codewalk/*.codewalk.json
-# 4. 發佈
-cd cli && npm publish
+# 4. 發佈(進暫存區)
+cd cli && npm publish --otp=<驗證碼>
+# 5. 等暫存區放行(見上方說明),確認已上線
+npm view @properworkstudio/codewalk-check version
 ```
 
 ## 第四條管道:JetBrains 版(zip + Marketplace)
