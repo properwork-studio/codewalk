@@ -1,6 +1,6 @@
 # 發布檢查清單
 
-> **最新發布(2026-12-17)。** v0.4.0 上線於 VS Code Marketplace 與 Open VSX(首次發布 2026-08-09,v0.1.1);JetBrains 版 0.1.0 已送 Marketplace 審核,zip 掛在 GitHub Release;`codewalk-check` CLI 0.1.0 首次發佈到 npm。
+> **最新發布(2026-12-17)。** v0.4.0 上線於 VS Code Marketplace 與 Open VSX(首次發布 2026-08-09,v0.1.1);JetBrains 版 0.1.0 已送 Marketplace 審核,zip 掛在 GitHub Release;`codewalk-check` CLI 首次發佈到 npm(目前 0.1.1)。
 > 決策背景見 `openspec/decisions.md` 的「發佈已定案」。
 
 ## 上線狀態
@@ -12,7 +12,7 @@
 | GitHub | tag `v0.4.0` | [properwork-studio/codewalk](https://github.com/properwork-studio/codewalk) |
 | JetBrains Marketplace | 0.1.0 審核中(2026-12-17 上傳,顯示名稱「CodeWalk Reader」) | plugin ID `com.properworkstudio.codewalk`(見下方「JetBrains 版」) |
 | GitHub Release(JetBrains zip) | `jetbrains-v0.1.0` | [codewalk-0.1.0.zip](https://github.com/properwork-studio/codewalk/releases/tag/jetbrains-v0.1.0) |
-| npm(`codewalk-check` CLI) | 0.1.0(2026-12-17 首次發佈) | [@properworkstudio/codewalk-check](https://www.npmjs.com/package/@properworkstudio/codewalk-check)(`npx @properworkstudio/codewalk-check <導讀>`) |
+| npm(`codewalk-check` CLI) | 0.1.1(2026-12-17;0.1.0 同日首次發佈) | [@properworkstudio/codewalk-check](https://www.npmjs.com/package/@properworkstudio/codewalk-check)(`npx @properworkstudio/codewalk-check <導讀>`) |
 
 安裝:`code --install-extension properworkstudio.codewalk-reader`
 

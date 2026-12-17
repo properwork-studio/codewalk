@@ -2,6 +2,14 @@
 
 本檔案格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [語意化版本](https://semver.org/lang/zh-TW/)。
 
+## [codewalk-check 0.1.1] - 2026-12-17
+
+自檢 CLI `@properworkstudio/codewalk-check` 的版本號與 extension 各自獨立。0.1.0 於同日首次發佈到 npm。
+
+### 新增
+
+- 套件附上 README,npm 頁面可看到用法、檢查項目、選項、退出碼與 `--json` 輸出格式
+
 ## [0.4.0] - 2026-12-17
 
 ### 新增
