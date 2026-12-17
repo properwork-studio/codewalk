@@ -11,14 +11,10 @@ context: |
 
 rules:
   clarify:
-    file_based:
-      trigger_command: "/opsx:continue"
-      steps:
-        - "/opsx:clarify <change-name> 將釐清問題寫入 openspec/changes/<change-name>/clarify.md"
-        - "使用者直接在 clarify.md 填答,選項用 - [ ] / - [x] 勾選"
-        - "填完後 /opsx:continue 觸發讀取;仍不清楚則追加問題再循環"
-    default_focus:
-      - "使用者、成功條件、範圍邊界、技術限制、錯誤處理"
+    - "/opsx:clarify <change-name> 將釐清問題寫入 openspec/changes/<change-name>/clarify.md(觸發:/opsx:continue)"
+    - "使用者直接在 clarify.md 填答,選項用 - [ ] / - [x] 勾選"
+    - "填完後 /opsx:continue 觸發讀取;仍不清楚則追加問題再循環"
+    - "預設聚焦:使用者、成功條件、範圍邊界、技術限制、錯誤處理"
 
   specs:
     - 使用 Given/When/Then 格式撰寫 scenarios
