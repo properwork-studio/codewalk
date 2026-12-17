@@ -41,8 +41,9 @@
 - [x] 1.3(HITL)S3:在 2025.2 以上的 reworked terminal 做與 1.2 相同的確認。
   - 另外以 `./gradlew verifyPlugin` 確認用到的 API 不是 Experimental 或 Internal,否則不能用。
   - **驗證**:結論寫回 S3。
-- [ ] 1.4(HITL)S4:在 2025.x 安裝 AI Assistant、Junie、GitHub Copilot、Claude Code 外掛,記錄各自「開啟對話輸入區」的 action ID。
+- [x] 1.4(HITL)S4:在 2025.x 安裝 AI Assistant、Junie、GitHub Copilot、Claude Code 外掛,記錄各自「開啟對話輸入區」的 action ID。
   - **驗證**:用 Find Action 觸發每個 action 後,輸入區真的打開;結果寫回 S4,並列出收錄的清單。驗證不過的工具不收錄。
+  - 進度:四個 ID 已從 plugin.xml 讀出並填入 `AskAgentPresets.kt`(見 S4)。AI Assistant 和 Junie 需要付費帳號，經使用者同意不實測、直接收錄。Copilot 和 Claude Code 已在 2025.2 實測通過。
 
 ## 2. 協定與按鈕文字(兩個 host,行為暫不變)
 
@@ -119,7 +120,7 @@
   - **驗證**:
     - Kotlin 單元測試涵蓋「`target == null` 視為剪貼簿」與狀態序列化。
     - 在 `runIde` 中開兩個專案,改設定後兩邊的按鈕文字都更新。
-  - 進度:單元測試已通過;預設 AI 工具清單(`AskAgentPresets.kt`)待 1.4 填入;`runIde` 目視確認併入 9.3。
+  - 進度:單元測試已通過;預設 AI 工具清單已由 1.4 填入;`runIde` 目視確認併入 9.3。
 - [x] 6.2(AFK)實作 `AskAgentNudge`,依 design.md 決策 8。
   - **驗證**:
     - 單元測試涵蓋「未設定時第一次觸發會提示」「同一次執行期間不重複」「明確設定後不提示」。

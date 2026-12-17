@@ -228,6 +228,19 @@ grill-me 的未決事項 3 在此定案:不做額外提示。理由:
       - `ttyConnector` 為 null 時回報 `noTerminal`。
     - 群 8 判斷分頁類型的方式:`TerminalToolWindowManager.getWidgetByContent` 拿得到 `JBTerminalWidget` 的,就是 classic,走 S2 的多行;其餘走上述單行。
 - **S4 AI 外掛的 action ID**:在 2025.x 上安裝 AI Assistant、Junie、GitHub Copilot、Claude Code 外掛,記錄各自「開啟對話視窗」的 action ID,確認觸發後真的會開啟輸入區,再寫入 `AskAgentPresets.kt`。驗證不過的工具不列入清單。
+  - **結果**(2026-12-17,ID 取自各外掛 Marketplace 版本〔build IU-252〕的 plugin.xml):
+    - AI Assistant 和 Junie 要綁信用卡才能用，無法實測。使用者決定仍然收錄，依據是 plugin.xml 的定義。
+    - GitHub Copilot 和 Claude Code 已在 2025.2 實測：設定頁會出現這兩個選項，送出後會開啟工具，提問可以貼上。
+
+    | 工具 | action ID | 依據 | 實測 |
+    |---|---|---|---|
+    | AI Assistant | `AIAssistant.ToolWindow.ShowOrFocus` | Tools 選單的 show-or-focus | 未實測(需付費) |
+    | Junie | `ActivateElectroJunToolWindowToolWindow` | 外掛覆寫平台替 `ElectroJunToolWindow` 產生的 Activate action | 未實測(需付費) |
+    | GitHub Copilot | `ActivateGitHubCopilotChatToolWindow` | 平台替 `GitHub Copilot Chat` 工具視窗產生的 Activate action | 2025.2 實測通過 |
+    | Claude Code | `com.anthropic.code.plugin.actions.OpenClaudeInTerminalAction` | 外掛沒有對話視窗，這個 action 會在內建終端機啟動 `claude` | 2025.2 實測通過 |
+
+    - Copilot 不用外掛自己的 `copilot.chat.show`:它是 `ToggleChatVisibilityAction`,對話視窗已開時會被收起來。
+    - Claude Code 的 `SendToClaudeAction` 送的是編輯器選取範圍，不是剪貼簿，所以不適用。
 
 ## Risks / Trade-offs
 
@@ -248,4 +261,4 @@ grill-me 的未決事項 3 在此定案:不做額外提示。理由:
 
 ## Open Questions
 
-- 預設 AI 工具清單最後收錄哪幾個,以及對應的 action ID,由 S4 決定。不論收錄幾個,實作與 tasks 的結構都不變。
+- ~~預設 AI 工具清單最後收錄哪幾個,以及對應的 action ID,由 S4 決定。~~ 已由 S4 定案，見上表。
