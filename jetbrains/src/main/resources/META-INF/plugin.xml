@@ -58,20 +58,21 @@
 
     <!-- Marketplace 的「What's New」。每次升版號時改寫成該版的變更,與根目錄 CHANGELOG.md 的 JetBrains 段落對應 -->
     <change-notes><![CDATA[
-    <p>First release of CodeWalk for JetBrains IDEs (2024.2 or later).</p>
+    <p>0.1.1</p>
     <ul>
-      <li>Step-by-step walkthrough player in a <b>CodeWalk</b> tool window, sharing the same panel as the VS Code version.</li>
-      <li>Reading progress is remembered per walk, and you can resume where you left off.</li>
-      <li><b>Self-check this walk</b> action lists a walk's problems in a <b>CodeWalk Self-Check</b> tool window.</li>
-      <li>Read-only MCP server so an agent can see which walk and step you are on.</li>
-      <li>Open a walk from a terminal or another program through the IDE's built-in server.</li>
-      <li>Ask AI: send a question about the current step to the clipboard, the terminal, or an AI plugin's chat.</li>
+      <li>Fixed: the <b>CodeWalk</b> tool window showed only "Nothing to show" on IntelliJ IDEA 2026.3 and later,
+        where the embedded browser (JCEF) moved into a separate bundled plugin.</li>
+      <li>If the <b>Web Browser (JCEF)</b> plugin is disabled, the tool window now explains why instead of staying blank.</li>
     </ul>
+    <p>0.1.0: first release of CodeWalk for JetBrains IDEs (2024.2 or later).</p>
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
     <!-- 送進終端機只在 Terminal plugin 啟用時註冊;停用時交付回報 noTerminal(ask-agent-targets design.md 決策 4) -->
     <depends optional="true" config-file="codewalk-terminal.xml">org.jetbrains.plugins.terminal</depends>
+    <!-- 2026.3 起 JCEF 從平台核心拆成內建 plugin「Web Browser (JCEF)」,不宣告依賴就載不到 JBCef* 類別。
+         設為 optional:2024.2–2025.3 沒有這個 plugin id,JCEF 仍在核心裡,照常可用 -->
+    <depends optional="true" config-file="codewalk-jcef.xml">com.intellij.modules.jcef</depends>
 
     <resource-bundle>messages.CodeWalkBundle</resource-bundle>
 

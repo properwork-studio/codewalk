@@ -2,6 +2,17 @@
 
 本檔案格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [語意化版本](https://semver.org/lang/zh-TW/)。
 
+## [JetBrains 0.1.1] - 2026-12-22
+
+### 修正
+
+- **IntelliJ IDEA 2026.3 以後工具視窗空白**：2026.3 把內嵌瀏覽器（JCEF）從平台核心拆成內建 plugin「Web Browser (JCEF)」，0.1.0 沒宣告依賴，開啟 `CodeWalk` 工具視窗時載不到 JCEF 類別，只剩 IDE 的「Nothing to show」。改為對該 plugin 宣告選用依賴，2024.2–2025.3 不受影響
+- 讀者停用「Web Browser (JCEF)」plugin 時，工具視窗改顯示 JCEF 不可用的說明，不再空白
+
+### 變更
+
+- 介面文案 bundle 改用新版 `DynamicBundle` 建構子，消除 2026.3 的過時 API 警告
+
 ## [codewalk-check 0.1.1] - 2026-12-17
 
 自檢 CLI `@properworkstudio/codewalk-check` 的版本號與 extension 各自獨立。0.1.0 於同日首次發佈到 npm。

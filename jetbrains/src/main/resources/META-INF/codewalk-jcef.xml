@@ -1,0 +1,2 @@
+<!-- 只為讓 classloader 接上 JCEF plugin(見 plugin.xml 的 com.intellij.modules.jcef 依賴),沒有要額外註冊的東西。 -->
+<idea-plugin/>

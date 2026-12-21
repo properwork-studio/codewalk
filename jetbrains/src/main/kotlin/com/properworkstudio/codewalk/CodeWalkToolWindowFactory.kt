@@ -7,6 +7,7 @@
 package com.properworkstudio.codewalk
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -30,8 +31,19 @@ class CodeWalkToolWindowFactory : ToolWindowFactory, DumbAware {
         toolWindow.contentManager.addContent(content)
     }
 
-    private fun isJcefAvailable(): Boolean =
-        !java.lang.Boolean.getBoolean("codewalk.forceJcefUnavailable") && JBCefApp.isSupported()
+    /**
+     * 2026.3 起 JCEF 是可停用的獨立 plugin:被停用時連 [JBCefApp] 類別都載不到,
+     * 要接住 [LinkageError] 改走說明面板,否則例外會讓工具視窗只剩 IDE 的「Nothing to show」。
+     */
+    private fun isJcefAvailable(): Boolean {
+        if (java.lang.Boolean.getBoolean("codewalk.forceJcefUnavailable")) return false
+        return try {
+            JBCefApp.isSupported()
+        } catch (e: LinkageError) {
+            thisLogger().warn("JCEF classes are not available", e)
+            false
+        }
+    }
 
     private fun createWebview(project: Project, parent: Disposable): JComponent {
         val controller = WalkPlayerController.getInstance(project)

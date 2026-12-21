@@ -8,7 +8,7 @@ import com.intellij.DynamicBundle
 import org.jetbrains.annotations.PropertyKey
 
 /** `messages/CodeWalkBundle.properties` 的存取點。 */
-object CodeWalkBundle : DynamicBundle(HostText.BUNDLE) {
+object CodeWalkBundle : DynamicBundle(CodeWalkBundle::class.java, HostText.BUNDLE) {
     /** 取文案;沒有參數時不經 MessageFormat,單引號原樣保留。 */
     fun message(@PropertyKey(resourceBundle = HostText.BUNDLE) key: String, vararg params: Any): String =
         getMessage(key, *params)
