@@ -1,17 +1,17 @@
 # 發布檢查清單
 
-> **最新發布(2026-12-22)。** v0.4.0 上線於 VS Code Marketplace 與 Open VSX(首次發布 2026-08-09,v0.1.1);JetBrains 版 0.1.1 已通過 Marketplace 審核並公開(修正 2026.3 以後工具視窗空白),zip 掛在 GitHub Release;`codewalk-check` CLI 首次發佈到 npm(目前 0.1.1)。
+> **最新發布(2026-12-27)。** v0.5.0 上線於 VS Code Marketplace 與 Open VSX(首次發布 2026-08-09,v0.1.1);JetBrains 版 0.2.0 已上傳 Marketplace、等待審核(目前公開的是 0.1.1),zip 掛在 GitHub Release;`codewalk-check` CLI 首次發佈到 npm(目前 0.1.1)。
 > 決策背景見 `openspec/decisions.md` 的「發佈已定案」。
 
 ## 上線狀態
 
 | 平台 | 版本 | 位址 |
 |---|---|---|
-| VS Code Marketplace | 0.4.0 | [properworkstudio.codewalk-reader](https://marketplace.visualstudio.com/items?itemName=properworkstudio.codewalk-reader) |
-| Open VSX(Cursor) | 0.4.0 | [properworkstudio/codewalk-reader](https://open-vsx.org/extension/properworkstudio/codewalk-reader) |
-| GitHub | tag `v0.4.0` | [properwork-studio/codewalk](https://github.com/properwork-studio/codewalk) |
-| JetBrains Marketplace | 0.1.1(2026-12-22 上傳,已通過審核;0.1.0 於 2026-12-17 首次上傳,在 2026.3 以後工具視窗空白;顯示名稱「CodeWalk Reader」) | [37440-codewalk-reader](https://plugins.jetbrains.com/plugin/37440-codewalk-reader),plugin ID `com.properworkstudio.codewalk`(見下方「JetBrains 版」) |
-| GitHub Release(JetBrains zip) | `jetbrains-v0.1.1` | [codewalk-0.1.1.zip](https://github.com/properwork-studio/codewalk/releases/tag/jetbrains-v0.1.1) |
+| VS Code Marketplace | 0.5.0 | [properworkstudio.codewalk-reader](https://marketplace.visualstudio.com/items?itemName=properworkstudio.codewalk-reader) |
+| Open VSX(Cursor) | 0.5.0 | [properworkstudio/codewalk-reader](https://open-vsx.org/extension/properworkstudio/codewalk-reader) |
+| GitHub | tag `v0.5.0` | [properwork-studio/codewalk](https://github.com/properwork-studio/codewalk) |
+| JetBrains Marketplace | 0.2.0 審核中(2026-12-27 上傳);目前公開 0.1.1(2026-12-22 上傳;0.1.0 於 2026-12-17 首次上傳,在 2026.3 以後工具視窗空白);顯示名稱「CodeWalk Reader」 | [37440-codewalk-reader](https://plugins.jetbrains.com/plugin/37440-codewalk-reader),plugin ID `com.properworkstudio.codewalk`(見下方「JetBrains 版」) |
+| GitHub Release(JetBrains zip) | `jetbrains-v0.2.0` | [codewalk-0.2.0.zip](https://github.com/properwork-studio/codewalk/releases/tag/jetbrains-v0.2.0) |
 | npm(`codewalk-check` CLI) | 0.1.1(2026-12-17;0.1.0 同日首次發佈) | [@properworkstudio/codewalk-check](https://www.npmjs.com/package/@properworkstudio/codewalk-check)(`npx @properworkstudio/codewalk-check <導讀>`) |
 
 安裝:`code --install-extension properworkstudio.codewalk-reader`
@@ -78,10 +78,12 @@ cd jetbrains && ./gradlew test verifyPlugin
 ./gradlew buildPlugin
 # 4. 先 push(Marketplace 頁面的連結指向 GitHub)
 git push
-# 5. 發佈(首次之後)。token 在 Marketplace 的 My Tokens 產生,fish 用 set -x,用完撤銷
-set -x PUBLISH_TOKEN <token>
+# 5. 發佈(首次之後)。token 在 Marketplace 的 My Tokens 產生,fish 用 read -sgx(輸入時不顯示),用完撤銷
+read -sgx PUBLISH_TOKEN
 ./gradlew publishPlugin
 git tag jetbrains-v<版本> && git push origin jetbrains-v<版本>
+# 6. 同一份 zip 掛到 GitHub Release
+gh release create jetbrains-v<版本> build/distributions/codewalk-<版本>.zip --verify-tag --title "JetBrains <版本>" --notes "<摘要>"
 ```
 
 Marketplace 同樣不允許覆蓋同版本;每次上傳都要重新審核,通過前使用者看不到新版。
@@ -113,11 +115,14 @@ pnpm test && pnpm typecheck && pnpm format:check && pnpm relocate-anchors
 pnpm package
 # 4. 先 push 再發布——marketplace 的 README 圖片抓的是 GitHub 的 HEAD
 git push
-set -x VSCE_PAT <token>          # fish;不要用 -p 傳,token 會留在畫面與 history
+# 以下在 repo 根目錄執行(codewalk.vsix 在這裡,不在 jetbrains/)
+read -sgx VSCE_PAT               # fish;輸入時不顯示。不要用 -p 傳,token 會留在畫面與 history
 pnpm exec vsce publish --packagePath codewalk.vsix
-npx ovsx publish codewalk.vsix -p <ovsx token>
+read -sgx OVSX_PAT
+npx ovsx publish codewalk.vsix
 git tag v<版本> && git push origin v<版本>
-# 5. 用完撤銷 token,並清掉 vsce 的明文儲存
+# 5. 用完撤銷 token,清掉環境變數與 vsce 的明文儲存
+set -e VSCE_PAT OVSX_PAT
 rm -f ~/.vsce
 ```
 
@@ -135,4 +140,4 @@ Marketplace 不允許覆蓋同版本,發布後要修正任何東西都得升版�
 
 - 操作 GIF(README 目前只有靜態截圖)。錄製需要 `brew install gifski`;
   節奏建議人工掌握,機器模擬的鍵盤操作看起來像自動測試錄影
-- Open VSX namespace 驗證(目前 `verified: false`)——需到 EclipseFdn/open-vsx.org 開 issue 申請,不影響發布與安裝
+- ✅ Open VSX namespace 驗證:API 已回傳 `verified: true`(2026-12-27 確認)
