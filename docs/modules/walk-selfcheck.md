@@ -15,7 +15,7 @@
 - 診斷結構:每筆問題帶嚴重度、穩定的問題識別碼(對外合約)、JSON 路徑、程式碼位置與說明;附錯誤/警告統計與通過判定(只看錯誤),單份與多份的輸出形狀一致 → [spec](../../openspec/specs/walk-selfcheck/spec.md)
 - 自檢不判斷敘述、術語註解或 quiz 內容是否正確 → [spec](../../openspec/specs/walk-selfcheck/spec.md)
 - CLI:可一次檢查多份導讀,退出碼 0 為通過、1 為導讀有錯誤、2 為工具本身沒跑成;支援 `--json`(結構化輸出)、`--strict`(警告也視為不通過)、`--root`(手動指定 repo 根目錄);輸出固定英文 → [spec](../../openspec/specs/walk-selfcheck/spec.md)
-- 編輯器指令:依序檢查編輯中的 `.codewalk.json`、播放中的導讀,兩者都沒有時讓讀者從清單選一份;診斷掛在導讀檔上(不掛程式碼檔),重跑時清掉舊結果,不影響面板播放狀態;讀者取消選擇時不執行、舊結果不動。VS Code 版與 JetBrains 版各有一個,判定規則相同 → [spec](../../openspec/specs/walk-selfcheck/spec.md)
+- 編輯器指令:依序檢查編輯中的 `.codewalk.json`、播放中的導讀,兩者都沒有時讓讀者從清單選一份(涵蓋整個 workspace,以相對路徑分辨同名檔案);診斷掛在導讀檔上(不掛程式碼檔),重跑時清掉舊結果,不影響面板播放狀態;讀者取消選擇時不執行、舊結果不動。VS Code 版與 JetBrains 版各有一個,判定規則相同 → [spec](../../openspec/specs/walk-selfcheck/spec.md)
 - MCP 工具 `codewalk_check_walk`:唯讀,回傳與 CLI `--json` 完全相同的結構;導讀不存在時回傳可區分的「無法執行」結果 → [spec](../../openspec/specs/walk-selfcheck/spec.md)
 - 三個入口共用同一個核心(`src/selfCheck/`),同一份導讀的判定結果必須一致;JetBrains 版的 Kotlin 移植以一致性 fixture 對齊 → [spec](../../openspec/specs/walk-selfcheck/spec.md)
 
@@ -51,3 +51,4 @@
 
 - 2026-12-01 `add-walk-selfcheck` 新增 `walk-selfcheck` capability:交件前自檢,四層檢查(結構、位置、錨定、ref)全部復用既有判定,只補上檔案存在與行號超界這塊;診斷以穩定的問題識別碼作為對外合約,退出碼把「導讀有問題」(1)與「工具沒跑成」(2)分開。三個入口共用 `src/selfCheck/` 核心:獨立 npm 套件 CLI(esbuild 第三條 entry,單檔零依賴,建置期擋住誤引入 `vscode`)、編輯器指令(Problems 面板)、MCP 唯讀工具 `codewalk_check_walk`。手動驗證時修正 diff 項目被誤報缺錨點的 bug;verify 時修正檔案不存在又有錨點的步驟被重複計成兩個錯誤的問題
 - 2026-12-17 `reading-progress` 修改兩條 requirement 為雙平台措辭:編輯器指令補上 JetBrains 版與「讀者取消選擇」scenario,三入口一致補上 JetBrains 版與 CLI 對齊的 scenario。`checkWalk`/`checkRef` 改吃可注入的 git 查詢(預設行為不變),供一致性 fixture 以假 git 重現 ref 層(JetBrains 版本身見 [jetbrains-plugin](./jetbrains-plugin.md) 模組卡)
+- 2026-12-27 `expand-walk-discovery` 編輯器指令的挑選清單隨尋找範圍擴大到整個 workspace,VS Code 版的說明文字由絕對路徑改為相對路徑;檢查規則與 spec 不變(見 [walk-player](./walk-player.md) 模組卡)

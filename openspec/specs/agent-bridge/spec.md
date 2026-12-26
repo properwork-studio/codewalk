@@ -3,9 +3,7 @@
 ## Purpose
 
 agent 與 CodeWalk 面板之間的雙向查詢/開啟機制——讓 AI 產完導讀後能自己把面板開起來並跳到指定步驟,也讓 agent 能主動查詢讀者目前的閱讀狀態(在看哪一份導讀、第幾步),把單向的「讀者讀給自己看」變成 agent 與讀者共享同一份閱讀進度的雙向關係。涵蓋 URI handler(agent → 面板開啟)與唯讀查詢介面(面板 → agent 查詢閱讀狀態、列出可播放導讀),不涉及讓 agent 反過來操控讀者面板狀態的寫入類操作。
-
 ## Requirements
-
 ### Requirement: agent 可透過 URI 開啟指定導讀與步驟
 
 系統 SHALL 註冊一個 URI handler,讓外部程序(如產生導讀的 agent)可以用單一 URI 直接開啟面板、載入指定的導讀檔,並可選擇性地跳到指定步驟。URI 的 scheme 與前綴依編輯器而定(VS Code 版為 `vscode://`,JetBrains 版見 `jetbrains-integration`),`open` 請求的參數語意在各編輯器一致:`walk` 參數 SHALL 解讀為 workspace 相對路徑;`step` 參數(選填)SHALL 採 0-based 索引,與導讀檔內部 `steps` 陣列的索引基準一致。URI 帶有本編輯器不使用的其他參數時,系統 SHALL 忽略該參數,SHALL NOT 因此拒絕請求。
@@ -104,7 +102,7 @@ agent 與 CodeWalk 面板之間的雙向查詢/開啟機制——讓 AI 產完�
 
 ### Requirement: agent 可列出目前 workspace 可播放的導讀
 
-系統 SHALL 提供一個唯讀查詢介面,讓 agent 可以取得目前 workspace 下所有可播放導讀的路徑與標題清單。
+系統 SHALL 提供一個唯讀查詢介面,讓 agent 可以取得目前 workspace 下所有可播放導讀的路徑與標題清單。涵蓋範圍 SHALL 與 `walk-player`「載入導讀檔案」及「導讀探索的排除範圍」一致。
 
 #### Scenario: workspace 下有可播放的導讀
 
@@ -112,9 +110,15 @@ agent 與 CodeWalk 面板之間的雙向查詢/開啟機制——讓 AI 產完�
 - **WHEN** agent 查詢導讀清單
 - **THEN** 回傳每份導讀的 workspace 相對路徑與標題,清單內容與面板列表畫面顯示的一致
 
+#### Scenario: 導讀分散在子資料夾與子專案
+
+- **GIVEN** 目前 workspace 有 `.codewalk/onboarding/a.codewalk.json` 與 `packages/foo/.codewalk/b.codewalk.json`
+- **WHEN** agent 查詢導讀清單
+- **THEN** 回傳這兩份導讀的 workspace 相對路徑與標題,且該路徑可直接作為 `open` URI 的 `walk` 參數使用
+
 #### Scenario: workspace 下沒有任何導讀
 
-- **GIVEN** 目前 workspace 的 `.codewalk/` 不存在或底下沒有任何有效的導讀檔
+- **GIVEN** 目前 workspace 的尋找範圍內沒有任何導讀檔
 - **WHEN** agent 查詢導讀清單
 - **THEN** 回傳空清單,不是報錯
 
@@ -171,3 +175,4 @@ MCP 查詢介面的啟動、連線與查詢 SHALL NOT 影響面板既有的播�
 - **GIVEN** 讀者的面板正停在某一步
 - **WHEN** agent 多次查詢目前的閱讀狀態或導讀清單
 - **THEN** 讀者面板顯示的步驟、捲動位置、展開中的術語等狀態完全不受影響
+

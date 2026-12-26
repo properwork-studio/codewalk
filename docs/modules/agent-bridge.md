@@ -18,7 +18,7 @@
 - 任何送出目標都不代讀者送出;目標無法交付時退回剪貼簿並告知原因 → [spec](../../openspec/specs/ask-agent/spec.md)
 - 提問骨架隨介面語言,引用自導讀的內容保持原語言;Quiz 相關畫面不提供此入口 → [spec](../../openspec/specs/ask-agent/spec.md)
 - URI handler:外部程序以單一 URI 開啟面板、載入指定導讀並可跳到指定步驟(0-based);面板尚未建立時請求不遺失;不認得的參數(如 JetBrains 版的 `project`)一律忽略 → [spec](../../openspec/specs/agent-bridge/spec.md)
-- MCP 唯讀查詢:`codewalk_current_step`(讀者目前的導讀、步驟、檔案位置與錨狀態)、`codewalk_list_walks`(workspace 可播放導讀清單)→ [spec](../../openspec/specs/agent-bridge/spec.md)
+- MCP 唯讀查詢:`codewalk_current_step`(讀者目前的導讀、步驟、檔案位置與錨狀態)、`codewalk_list_walks`(workspace 可播放導讀清單,範圍與面板列表一致,路徑可直接用於 URI 的 `walk` 參數)→ [spec](../../openspec/specs/agent-bridge/spec.md)
 - MCP server 隨 extension 啟動;沒有 workspace 時不提供,同一 workspace 多視窗時只有一個對外服務並告知讀者,VS Code 與 JetBrains IDE 同開同一 repo 也適用(共用探索檔,先到先服務);啟動失敗不影響面板播放 → [spec](../../openspec/specs/agent-bridge/spec.md)
 - 同一個 MCP server 另提供 `codewalk_check_walk` 自檢工具,行為歸 [walk-selfcheck](./walk-selfcheck.md) 模組
 
@@ -56,3 +56,4 @@
 - 2026-08-17 `add-mcp-bridge` 新增 `agent-bridge` capability:URI handler 讓 agent 開啟指定導讀與步驟(面板未建立時請求不遺失);本機 MCP server 提供唯讀工具 `codewalk_current_step`、`codewalk_list_walks`,隨 extension 啟動、無 workspace 不啟動、多視窗互斥,啟動失敗不影響播放;不做 push 與寫入類工具
 - 2026-12-17 `jetbrains-agent-bridge` 規格改為編輯器中立(URI 與查詢介面兩版共用語意);URI 忽略本編輯器不用的參數;多視窗互斥擴及 VS Code 與 JetBrains IDE 跨編輯器同開,路徑結尾分隔符不影響判定;VS Code 端順帶收緊:拒絕非 localhost `Origin`、刪探索檔前比對 pid
 - 2026-12-17 `ask-agent-targets` 「送進 Chat」改為可設定的送出目標:VS Code 可選 Chat、終端機或命令,JetBrains 版可選剪貼簿、終端機、預設 AI 工具(Copilot、Claude Code、AI Assistant、Junie)或自訂 action;終端機只在 bracketed paste 等可安全貼上時寫入,兩版共用控制字元清理並以一致性 fixture 鎖住;命令/action 先複製再開啟;無法交付時退回剪貼簿並告知原因
+- 2026-12-27 `expand-walk-discovery` `codewalk_list_walks` 的範圍隨面板列表擴大到整個 workspace,包含子資料夾與子專案的導讀;回傳形狀不變(見 [walk-player](./walk-player.md) 模組卡)

@@ -2,10 +2,8 @@
 
 ## Purpose
 
-JetBrains 版特有的平台整合行為合約——可安裝的 IDE 範圍、面板入口與動作、面板外觀與程式碼配色如何取用 IDE 的主題與編輯器 color scheme、內嵌瀏覽器不可用時的降級。讓使用 IntelliJ 系列 IDE 的讀者不必換編輯器,就能用與 VS Code 版一致的方式播放 `.codewalk/` 導讀。播放本身的行為(步驟導覽、跳轉、quiz 等)仍以 `walk-player` 等既有 capability 為準,本 capability 只規範平台差異。
-
+JetBrains 版特有的平台整合行為合約——可安裝的 IDE 範圍、面板入口與動作、面板外觀與程式碼配色如何取用 IDE 的主題與編輯器 color scheme、內嵌瀏覽器不可用時的降級。讓使用 IntelliJ 系列 IDE 的讀者不必換編輯器,就能用與 VS Code 版一致的方式播放專案內的導讀檔案(`*.codewalk.json`)。播放本身的行為(步驟導覽、跳轉、quiz 等)仍以 `walk-player` 等既有 capability 為準,本 capability 只規範平台差異。
 ## Requirements
-
 ### Requirement: 可安裝的 IDE 範圍
 
 JetBrains 版 SHALL 可安裝於 2024.2 以上、建構於 IntelliJ Platform 的 JetBrains IDE,不限 IntelliJ IDEA——PyCharm、WebStorm、GoLand 等同平台 IDE 一體適用。低於 2024.2 的 IDE SHALL 由 IDE 本身判定為不相容而拒絕安裝,SHALL NOT 安裝後才在執行時失敗。
@@ -30,7 +28,7 @@ JetBrains 版 SHALL 可安裝於 2024.2 以上、建構於 IntelliJ Platform 的
 
 ### Requirement: CodeWalk 面板入口
 
-JetBrains 版 SHALL 在 IDE 的工具視窗列提供名為 `CodeWalk` 的面板入口。讀者開啟面板後,系統 SHALL 依 `walk-player`「載入導讀檔案」的規則,列出目前專案 `.codewalk/` 目錄中符合 schema 的導讀檔案。
+JetBrains 版 SHALL 在 IDE 的工具視窗列提供名為 `CodeWalk` 的面板入口。讀者開啟面板後,系統 SHALL 依 `walk-player`「載入導讀檔案」與「導讀探索的排除範圍」的規則,列出目前專案中的導讀檔案。
 
 #### Scenario: 開啟面板看到導讀列表
 
@@ -38,9 +36,15 @@ JetBrains 版 SHALL 在 IDE 的工具視窗列提供名為 `CodeWalk` 的面板�
 - **WHEN** 讀者點擊工具視窗列的 `CodeWalk`
 - **THEN** 面板開啟並列出這 2 份導讀
 
+#### Scenario: 列出子專案的導讀
+
+- **GIVEN** 目前開啟的專案有 `.codewalk/a.codewalk.json` 與 `packages/foo/.codewalk/b.codewalk.json`,皆符合 schema
+- **WHEN** 讀者點擊工具視窗列的 `CodeWalk`
+- **THEN** 面板列出這 2 份導讀,資料夾分層與 VS Code 版相同
+
 #### Scenario: 專案沒有導讀目錄
 
-- **GIVEN** 目前開啟的專案沒有 `.codewalk/` 目錄
+- **GIVEN** 目前開啟的專案在尋找範圍內沒有任何導讀檔案
 - **WHEN** 讀者開啟 CodeWalk 面板
 - **THEN** 面板顯示與 VS Code 版相同的空狀態提示,不顯示錯誤、IDE 不跳出例外通知
 
@@ -279,3 +283,4 @@ JetBrains 版的讀者未曾設定送出目標時,每次 IDE 執行期間第一�
 - **GIVEN** 讀者已在 Tools → CodeWalk 明確選擇剪貼簿為送出目標
 - **WHEN** 讀者重新開啟 IDE 並觸發送出目標出口
 - **THEN** 提問寫入剪貼簿並告知已複製,不出現設定提示通知
+

@@ -4,11 +4,16 @@
 
 ## 用途
 
-互動式 codebase 導讀播放器。讀取 workspace 內 `.codewalk/*.codewalk.json` 導讀檔案,在 VS Code 側邊面板帶讀者逐步走過 code——取代只能啃 diff 或聽口頭講解的現況,讓「帶讀 code」變成可重複執行、可互動自測的體驗。
+互動式 codebase 導讀播放器。讀取 workspace 內的導讀檔案(`*.codewalk.json`,建議放在根目錄 `.codewalk/`),在 VS Code 側邊面板帶讀者逐步走過 code——取代只能啃 diff 或聽口頭講解的現況,讓「帶讀 code」變成可重複執行、可互動自測的體驗。
 
 ## 功能清單
 
-- 掃描 `.codewalk/` 目錄、列出並載入導讀檔案,含格式驗證與錯誤處理 → [spec](../../openspec/specs/walk-player/spec.md)
+- 列出整個 workspace 的 `*.codewalk.json` 並載入,不限資料夾與層數,含格式驗證與錯誤處理;格式錯誤或讀不到的檔案以檔名列出,不影響其他導讀 → [spec](../../openspec/specs/walk-player/spec.md)
+- 尋找時略過依賴套件、建置產物與點開頭的資料夾,`.codewalk` 之下一律納入;VS Code 與 JetBrains 兩版的結果與順序相同 → [spec](../../openspec/specs/walk-player/spec.md)
+- 導讀列表依資料夾樹狀呈現:只有根目錄 `.codewalk/` 有導讀時省略該層,單一路徑合併成一列;面板太窄時,列上的按鈕移到標題下一行 → [spec](../../openspec/specs/walk-player/spec.md)
+- 資料夾可展開與收合(預設展開),進出導讀後保留收合狀態 → [spec](../../openspec/specs/walk-player/spec.md)
+- 導讀列表可用方向鍵移動、展開與收合資料夾 → [spec](../../openspec/specs/walk-player/spec.md)
+- 尋找導讀期間顯示尋找中的提示;較晚完成的舊結果不會蓋掉已開啟的導讀或較新的列表 → [spec](../../openspec/specs/walk-player/spec.md)
 - 步驟導覽(上一步/下一步,鍵盤方向鍵操作;按住修飾鍵時不攔截,讓讀者能用鍵盤在面板內選取文字)→ [spec](../../openspec/specs/walk-player/spec.md)
 - 檔案行號跳轉並高亮對應程式碼範圍,含檔案不存在的錯誤處理;錨驗證判定為位移時改用新行號跳轉,判定為失準時只開檔不選取任何行 → [spec](../../openspec/specs/walk-player/spec.md)
 - 可收合術語註解 → [spec](../../openspec/specs/walk-player/spec.md)
@@ -49,7 +54,7 @@
 
 ## E2E 覆蓋
 
-無自動化 E2E——VS Code extension 的 host↔webview↔vscode API 整合行為改走 Extension Development Host 手動驗證 checklist(見 `openspec/changes/archive/2026-08-01-walk-player/tasks.md` 第 10、11 節,`items` 相關 checklist 見 `openspec/changes/archive/2026-08-01-add-step-items/tasks.md`,`diff` 相關 checklist 見 `openspec/changes/archive/2026-08-01-add-diff-item/tasks.md` 第 6、7 節,語法高亮換 Shiki 與跟隨編輯器主題相關 checklist 見 `openspec/changes/archive/2026-08-03-switch-to-shiki-highlighter/tasks.md`,失準偵測相關 checklist 見 `openspec/changes/archive/2026-08-05-add-stale-step-detection/tasks.md` 第 9 節,markdown 渲染相關 checklist 見 `openspec/changes/archive/2026-08-06-add-markdown-rendering/tasks.md` 第 6、7 節,閱讀進度還原/接續相關 checklist 見 `openspec/changes/archive/2026-08-06-resume-walk-progress/tasks.md` 第 8 節,介面雙語相關 checklist 見 `openspec/changes/archive/2026-08-08-add-interface-localization/tasks.md`);純邏輯(schema 驗證、協定序列化、quiz 計分、ref 比對、錨驗證與失準判定、snippet 讀檔、Shiki 語言註冊、主題檔 JSONC 解析與 `include` 繼承、diff 逐行分類與雙欄行號計算、markdown 子集解析與降級規則、閱讀進度儲存與 ref 比對、面板重建回灌訊息的建構、作答時間雙語相對顯示)由 Vitest 單元測試覆蓋。
+無自動化 E2E——VS Code extension 的 host↔webview↔vscode API 整合行為改走 Extension Development Host 手動驗證 checklist(見 `openspec/changes/archive/2026-08-01-walk-player/tasks.md` 第 10、11 節,`items` 相關 checklist 見 `openspec/changes/archive/2026-08-01-add-step-items/tasks.md`,`diff` 相關 checklist 見 `openspec/changes/archive/2026-08-01-add-diff-item/tasks.md` 第 6、7 節,語法高亮換 Shiki 與跟隨編輯器主題相關 checklist 見 `openspec/changes/archive/2026-08-03-switch-to-shiki-highlighter/tasks.md`,失準偵測相關 checklist 見 `openspec/changes/archive/2026-08-05-add-stale-step-detection/tasks.md` 第 9 節,markdown 渲染相關 checklist 見 `openspec/changes/archive/2026-08-06-add-markdown-rendering/tasks.md` 第 6、7 節,閱讀進度還原/接續相關 checklist 見 `openspec/changes/archive/2026-08-06-resume-walk-progress/tasks.md` 第 8 節,介面雙語相關 checklist 見 `openspec/changes/archive/2026-08-08-add-interface-localization/tasks.md`,導讀樹狀列表與鍵盤操作相關 checklist 見 `openspec/changes/archive/2026-12-27-expand-walk-discovery/tasks.md` 6.3);純邏輯(schema 驗證、協定序列化、quiz 計分、ref 比對、錨驗證與失準判定、snippet 讀檔、Shiki 語言註冊、主題檔 JSONC 解析與 `include` 繼承、diff 逐行分類與雙欄行號計算、markdown 子集解析與降級規則、閱讀進度儲存與 ref 比對、面板重建回灌訊息的建構、作答時間雙語相對顯示、導讀尋找規則、建樹、列表方向鍵規則)由 Vitest 單元測試覆蓋。
 
 ## 已知限制與技術債
 
@@ -58,6 +63,10 @@
 - 沒有 `@vscode/test-electron` 整合測試,MVP 階段刻意選擇手動驗證 checklist(design.md 決策 4),回頭條件:出現第二個貢獻者或手動測試單輪超過 ~15 分鐘
 - 作答紀錄與閱讀進度都存於 VS Code workspace 狀態,換機器、重裝 VS Code 或清除 extension 狀態即歸零,且無法手動編輯;導讀 `ref` 變更後舊紀錄/舊進度不再顯示,但不做垃圾回收(殘留量級是每份導讀一筆、幾十 bytes,不值得處理;`.codewalk.json` 被刪除後兩者殘留條目的清理留待日後與此問題一併處理,見 2026-08-06 resume-walk-progress design.md Open Questions)
 - 產生器(`.claude/skills/explain-change/` 或其他來源)未寫入 `anchor` 時,失準偵測形同未啟用,全部判為未錨定、行為與加入前完全相同;短或高度重複的錨(如只錨一行 `}`)容易被判為失準(ambiguous),是刻意保守的設計取捨(2026-08-05)
+- 步驟的檔案路徑一律相對於 workspace 根目錄:只開子專案時寫的導讀,改從 monorepo 根目錄開啟會列得出來,但步驟無法跳轉(2026-12-27)
+- 導讀不快取也不監看檔案,每次進入列表都重新尋找;排除清單固定,不可設定,也不讀 `.gitignore`(2026-12-27)
+- 資料夾的收合狀態只存在 webview 記憶體,面板重建後回到全部展開(2026-12-27)
+- 只處理第一個 workspace 資料夾,不支援 multi-root(2026-12-27 記錄,既有限制)
 
 ## 變更歷史
 
@@ -74,3 +83,4 @@
 - 2026-08-15 `add-ask-agent-from-panel` 修改 `walk-player`「步驟導覽」:快捷鍵僅在未按修飾鍵時生效,修正走讀畫面無法用鍵盤選字的既有問題(該 change 的主體「問 AI」入口見 [agent-bridge](./agent-bridge.md) 模組卡)
 - 2026-12-16 `add-jetbrains-player-core` 修改 `walk-player`「視覺跟隨編輯器主題」、`syntax-highlighting` 兩條、`interface-localization` 三條、`markdown-rendering` 一條為平台中立措辭並補上 JetBrains 版 scenario;VS Code 版行為不變(JetBrains 版本身見 [jetbrains-plugin](./jetbrains-plugin.md) 模組卡)
 - 2026-12-17 `reading-progress` 修改 `reading-progress` 兩條 requirement 為平台中立措辭,補上 JetBrains 版的頁面重新載入還原、關掉 IDE 後進度仍在、兩版進度各自留存三個 scenario;VS Code 版行為不變(JetBrains 版本身見 [jetbrains-plugin](./jetbrains-plugin.md) 模組卡)
+- 2026-12-27 `expand-walk-discovery` 導讀的尋找範圍由根目錄 `.codewalk/` 第一層擴大到整個 workspace(含固定排除清單),列表改為可收合、可用鍵盤操作的資料夾樹;協定的 `WalkFileSummary` 新增 `relativePath`,樹由 webview 建立(`ui/walkTree.ts`);新增 `tests/conformance/walk-discovery/` 鎖住兩版的尋找結果。同批修正返回列表時閃過「找不到導讀檔案」、較慢的列表結果蓋掉導讀、單一檔案讀不到就整份列表失敗三個既有問題

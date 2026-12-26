@@ -4,12 +4,12 @@
 
 ## 用途
 
-讓以 IntelliJ 系列 IDE 為主力的讀者(以 Java 後端團隊為主)不必換編輯器,就能播放 `.codewalk/` 導讀。webview 與 VS Code 版共用同一份 bundle,host 以 Kotlin 重寫;播放行為以 [walk-player](./walk-player.md) 為準,本模組只負責平台整合。
+讓以 IntelliJ 系列 IDE 為主力的讀者(以 Java 後端團隊為主)不必換編輯器,就能播放專案內的導讀(`*.codewalk.json`)。webview 與 VS Code 版共用同一份 bundle,host 以 Kotlin 重寫;播放行為以 [walk-player](./walk-player.md) 為準,本模組只負責平台整合。
 
 ## 功能清單
 
 - 可安裝於 2024.2 以上、建構於 IntelliJ Platform 的 IDE(IDEA、PyCharm 等),過舊版本由 IDE 拒絕安裝 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
-- `CodeWalk` 工具視窗:列出專案 `.codewalk/` 的導讀,沒有導讀目錄時顯示與 VS Code 版相同的空狀態 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
+- `CodeWalk` 工具視窗:列出整個專案的導讀,尋找規則與資料夾分層和 VS Code 版相同,沒有導讀時顯示與 VS Code 版相同的空狀態 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - 多個專案視窗各自獨立播放,互不影響 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - 「開啟、下一步、上一步、回到本步、自檢導讀」註冊為 IDE 動作,可由 Find Action 觸發、在 Keymap 綁快捷鍵;步驟動作在沒有載入導讀時停用,自檢只要專案開著就能用 → [spec](../../openspec/specs/jetbrains-integration/spec.md)
 - 閱讀進度:每份導讀各自留存最後讀到的步驟,關掉 IDE 再開仍在,導讀列表顯示接續入口;與 VS Code 版的進度各自獨立,不寫進導讀檔 → [spec](../../openspec/specs/reading-progress/spec.md)
@@ -41,11 +41,12 @@
 
 | Scenario 群 | 測試檔 | 狀態 |
 |---|---|---|
-| 移植的純邏輯(schema 驗證、錨驗證、snippet 預覽、ask-agent prompt、計分、語言與介面語言判定、自檢判定) | `ConformanceTest.kt` + `tests/conformance.test.ts`(同一組 fixture) | ⚠️ 部分 |
+| 移植的純邏輯(schema 驗證、錨驗證、snippet 預覽、ask-agent prompt、計分、語言與介面語言判定、自檢判定、導讀尋找規則) | `ConformanceTest.kt` + `tests/conformance.test.ts`(同一組 fixture) | ⚠️ 部分 |
 | 協定解析與序列化、主題變數對應、color scheme 轉換、作答紀錄、閱讀進度與接續夾值、ref 漂移、面板 HTML 結構(含 state 注入)、自檢對象判定 | `jetbrains/src/test/`(Kotlin 單元) | ⚠️ 部分 |
 | host 文案與 `shared/i18n.ts` 一致 | `tests/jetbrainsBundle.test.ts` | ⚠️ 部分 |
 | 工具視窗、跳轉、主題切換、動作、JCEF 降級、多視窗、PyCharm | —(手動 checklist:`openspec/changes/archive/2026-12-16-add-jetbrains-player-core/tasks.md` 8.1,`runIde`/`runPyCharm`) | ❌ 無 |
 | 接續入口、頁面重新載入還原、自檢動作與結果工具視窗 | —(手動 checklist:`openspec/changes/archive/2026-12-17-reading-progress/tasks.md` 6.1,`runIde`/`runPyCharm`) | ❌ 無 |
+| 導讀樹狀列表、鍵盤操作、重新載入時直接還原 | —(手動 checklist:`openspec/changes/archive/2026-12-27-expand-walk-discovery/tasks.md` 6.3,`runIde`) | ❌ 無 |
 | URI 參數解析與路徑逸出、探索檔路徑、MCP 工具回傳形狀 | `ConformanceTest.kt` + `tests/conformance.test.ts`(`open-uri/`、`workspace-path/`、`mcp-discovery/`、`agent-tools/`) | ⚠️ 部分 |
 | 專案路由、MCP JSON-RPC 往返 | `ProjectRoutingTest.kt`、`mcp/McpProtocolTest.kt`(Kotlin 單元) | ⚠️ 部分 |
 | 問 AI 送出目標(設定頁、提示、終端機三種情況、控制序列注入) | `AskAgentDeliveryTest.kt`、`CodeWalkSettingsTest.kt`(單元);實機 checklist `openspec/changes/archive/2026-12-17-ask-agent-targets/tasks.md` 9.3 **延後未測** | ❌ 無 |
@@ -63,6 +64,7 @@
 - color scheme 對照只用跨語言通用的 key,上色比編輯器粗一些(例如 Java 專屬的語意分類不對應)(2026-12-16)
 - 2026.2 有 2 處已棄用 API(`DynamicBundle(String)` 建構子、`openTextEditor`),替代 API 在 2024.2 不存在,待提高最低版本時一併更換(2026-12-16)
 - 開發需兩套工具鏈(Node/pnpm + JDK 17+/Gradle);從 Gradle 啟動的沙盒 IDE 熱重載 plugin 失敗時會直接退出,改程式碼後需關掉再重跑(2026-12-16)
+- 訊息以單一佇列循序處理,尋找導讀期間面板的其他操作會排隊等待;超大型 repo 或網路磁碟可能感覺得到(2026-12-27)
 
 ## 變更歷史
 
@@ -70,3 +72,4 @@
 - 2026-12-17 `reading-progress` JetBrains 版補上閱讀進度與自檢:`ProgressStore` 跨 IDE 重啟留存進度並在列表顯示接續入口;shim 新增 `setState` 通道(200ms 節流),頁面重新載入時由 host 注入還原;自檢核心移植成 Kotlin,TS 端 `checkRef` 改吃可注入的 git 查詢,新增 16 案 `tests/conformance/selfcheck/` fixture 讓兩版判定對齊;新增「自檢導讀」動作與 `CodeWalk Self-Check` 結果工具視窗(靜態宣告、第一次自檢才顯示,避開 internal 的動態註冊 API)
 - 2026-12-17 `jetbrains-agent-bridge` JetBrains 版補上 URI 開啟與 MCP 查詢:URI 走 IDE 內建 server 的 `/api/codewalk/open`(主要)與 `jetbrains://…/codewalk/open`,新增 `project` 參數與多專案路由(最近聚焦優先);手寫最小 JSON-RPC MCP server(JDK `HttpServer`),探索檔與 VS Code 版共用、跨編輯器先到先服務;URI 解析、路徑逸出、探索檔 hash、工具回傳形狀納入一致性 fixture
 - 2026-12-17 `ask-agent-targets` 新增 Tools → CodeWalk 設定頁(app 層級,所有專案視窗即時同步):問 AI 可送到剪貼簿(預設)、終端機(classic 在 bracketed paste 開啟時以多行貼上,其餘單行;Terminal plugin 為選用相依)、預設 AI 工具或自訂 action(`tryToExecute`,5 秒逾時);未設定時第一次使用以通知提示一次設定入口
+- 2026-12-27 `expand-walk-discovery` `WalkLoader.kt` 改為遞迴尋找整個專案的導讀,規則與 VS Code 版以 `walk-discovery` fixture 對齊;面板頁面重新載入時,仍有播放中的導讀就直接還原,不先尋找列表(列表畫面的改動見 [walk-player](./walk-player.md) 模組卡)

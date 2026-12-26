@@ -18,7 +18,8 @@
 
 ## 技術
 
-- 格式檔存目標 repo 的 `.codewalk/` 目錄,檔名帶日期(`YYYY-MM-DD-<主題>.codewalk.json`)
+- 格式檔**建議**存目標 repo 根目錄的 `.codewalk/`,檔名帶日期(`YYYY-MM-DD-<主題>.codewalk.json`);這是產生器的預設位置,不是能否被讀到的條件
+- **導讀探索範圍是整個 workspace,排除清單固定、不提供設定**(2026-12-27,`expand-walk-discovery` change 定案):略過 `node_modules`、`dist`、`build`、`out`、`target` 與所有點開頭的目錄,任何 `.codewalk/` 之下不套用。點開頭整類排除,是因為工具目錄逐一列舉補不完,而 `.claude/worktrees/` 會帶來整份重複的導讀;`vendor`、`bin`、`coverage` 不排除,因為也常是正式原始碼,漏掉比多列更難察覺。步驟的 `file` 仍一律相對於 workspace 根目錄,子專案導讀從 monorepo 根開啟時無法跳轉是已知限制
 - **衍生快照紀律**:`ref` 釘產出當下 commit;播放時偵測 HEAD ≠ ref 顯示「行號可能漂移」警告;不維護、過期即刪
 - 分層:extension host ⇄ postMessage 協定(單一定義)⇄ webview(禁碰 vscode API)
 - **agent 橋接走 MCP,不走 Language Model Tools**(2026-08-15)——決定性理由是 **Cursor**:它原生支援 MCP,但很可能不吃 VS Code 的 `languageModelTools` 貢獻點(它用自己的 agent,沒有實作 chat participant 生態),而 Cursor 是已經雙推 Open VSX 明確支援的目標。次要理由:MCP 同時涵蓋終端機 agent、CodeGraph/DeepWiki 在同一層對話、PR Review 註記(`docs/future-work.md` 第 4 項)可共用同一條管線
