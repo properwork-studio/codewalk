@@ -60,7 +60,7 @@
 - `ask-agent-targets` 的 JetBrains 實機驗證(9.3)延後未做;只實測過 Copilot、Claude Code 兩個預設工具在 2025.2 會開啟(2026-12-17)
 - 預設 AI 工具中的 AI Assistant、Junie 需付費帳號,action ID 依 plugin.xml 收錄、未實測(2026-12-17)
 - 頁面細節狀態只存在記憶體,關掉 IDE 後只剩閱讀進度(步驟),展開的術語與捲動位置不保留——與 VS Code 版行為一致(2026-12-17)
-- 尚未上架 Marketplace:目前以 zip 從磁碟安裝;Marketplace 描述的雙語與 plugin 簽章待上架前處理(2026-12-16)
+- Marketplace 描述只有英文;plugin 不自簽,由 Marketplace 代簽(2026-12-27 更新,已上架)
 - color scheme 對照只用跨語言通用的 key,上色比編輯器粗一些(例如 Java 專屬的語意分類不對應)(2026-12-16)
 - 2026.2 有 2 處已棄用 API(`DynamicBundle(String)` 建構子、`openTextEditor`),替代 API 在 2024.2 不存在,待提高最低版本時一併更換(2026-12-16)
 - 開發需兩套工具鏈(Node/pnpm + JDK 17+/Gradle);從 Gradle 啟動的沙盒 IDE 熱重載 plugin 失敗時會直接退出,改程式碼後需關掉再重跑(2026-12-16)

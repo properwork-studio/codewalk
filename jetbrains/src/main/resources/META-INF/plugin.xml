@@ -58,6 +58,14 @@
 
     <!-- Marketplace 的「What's New」。每次升版號時改寫成該版的變更,與根目錄 CHANGELOG.md 的 JetBrains 段落對應 -->
     <change-notes><![CDATA[
+    <p>0.2.0</p>
+    <ul>
+      <li>Walks are now found anywhere in the project, including subfolders of <code>.codewalk/</code> and subprojects
+        in a monorepo. Dependency, build-output and dot directories are skipped.</li>
+      <li>The walk list groups walks by folder. Folders can be collapsed, and the arrow keys move through the list.</li>
+      <li>In a narrow panel, the buttons on a walk move below its title instead of squeezing it.</li>
+      <li>Fixed: going back to the list briefly showed "No walks found".</li>
+    </ul>
     <p>0.1.1</p>
     <ul>
       <li>Fixed: the <b>CodeWalk</b> tool window showed only "Nothing to show" on IntelliJ IDEA 2026.3 and later,

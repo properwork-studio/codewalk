@@ -381,7 +381,7 @@ IntelliJ Platform SDK 是 Kotlin/Java,webview 要走 JCEF 重寫,`shared/` 的 T
 - **ask-agent-targets 9.3(JetBrains 實機)**:終端機注入測試(導讀的標題與敘述放 `\u001b[201~echo PWNED`、`\u009b201~`,送進 classic 與 2025.x 新終端機,確認不會被執行)。這是唯一跟安全有關的項目,優先做。步驟見 `openspec/changes/archive/2026-12-17-ask-agent-targets/tasks.md` 9.3
 - **jetbrains-agent-bridge 6.1 在 PyCharm**:MCP 與從外部開啟導讀只在 IDEA 驗過(`./gradlew runPyCharm`)
 
-### Marketplace 審核通過後
+### Marketplace 審核通過後(✅ 2026-12-27 完成)
 
 - 兩份 README 的 JetBrains 安裝段落,從「zip + GitHub Release」改成 Marketplace 連結
 - `docs/release-checklist.md` 上線狀態表補上 Marketplace 網址,狀態改為已上線
@@ -390,7 +390,7 @@ IntelliJ Platform SDK 是 Kotlin/Java,webview 要走 JCEF 重寫,`shared/` 的 T
 
 > Marketplace 的「Preserve changes from UI」設為「Use data from plugin.xml」:Description 以 `plugin.xml` 為準,每次上傳都會覆蓋網頁上的修改,**要改描述只能改 `plugin.xml`**。Getting Started、截圖、聯絡資訊是網頁欄位,不受影響。
 
-- `<change-notes>` 改寫成下一版的內容(目前是 0.1.0 的首發說明)
+- ✅ `<change-notes>` 已改寫為 0.2.0 的內容(2026-12-27)
 - 描述開頭目前寫「**CodeWalk** is…」,顯示名稱已改為 CodeWalk Reader;要不要統一由下次發版時決定(工具視窗仍叫 `CodeWalk`)
 - 上面兩個面板版面問題修完後,在 change-notes 註記
 
