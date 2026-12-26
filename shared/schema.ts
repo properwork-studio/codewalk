@@ -145,8 +145,10 @@ export interface CodewalkQuizQuestion {
 /**
  * A complete walk — the root object of a `.codewalk.json` file.
  *
- * Files are discovered in the `.codewalk/` directory at the workspace root and
- * must be named `*.codewalk.json`.
+ * Files must be named `*.codewalk.json`. The recommended location is the
+ * `.codewalk/` directory at the workspace root, but they are discovered anywhere
+ * in the workspace except dependency, build-output and dot directories. Paths in
+ * a walk are always relative to the workspace root, wherever the walk file lives.
  *
  * @example A minimal valid walk (every required field, nothing optional):
  * ```json

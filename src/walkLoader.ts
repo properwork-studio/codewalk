@@ -1,39 +1,96 @@
 /*
- * 導讀檔的探索、讀取與驗證。extension 只從 workspace 根目錄的 `.codewalk/`
- * 讀檔,不遞迴搜尋整個 workspace。
+ * 導讀檔的探索、讀取與驗證。探索範圍是整個 workspace,略過依賴套件、建置產物與
+ * 工具資料目錄;JetBrains 版的 `WalkLoader.kt` 遵守同一套規則,由
+ * `tests/conformance/walk-discovery/` 鎖住。
  */
 
-import { readdir, readFile } from 'node:fs/promises';
+import type { Dirent } from 'node:fs';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { validateCodewalk, type ValidationResult } from '../shared/schema';
 import type { AttemptSummary, WalkFileSummary, WalkProgressSummary } from '../shared/protocol';
+import { toWorkspaceRelativePath } from './workspacePath';
+
+const WALK_FILE_SUFFIX = '.codewalk.json';
+const WALK_DIRECTORY = '.codewalk';
 
 /**
- * 從檔名清單篩出導讀檔並依檔名排序。
+ * 尋找導讀時略過的目錄名稱(點開頭的目錄另外處理,不必列在這裡)。
  *
  * @remarks
- * 與檔案系統分離的純函式,讓副檔名規則與排序行為可以獨立測試。排序讓列表順序
- * 穩定,不隨 readdir 的回傳順序(依作業系統與檔案系統而異)浮動。
+ * 刻意不含 `vendor`、`bin`、`coverage`:這些也常是正式的原始碼目錄,漏掉讀者的
+ * 導讀比多列出幾份更難察覺。
  */
-export function filterCodewalkFileNames(fileNames: string[]): string[] {
-  return fileNames.filter((name) => name.endsWith('.codewalk.json')).sort();
+const EXCLUDED_DIRECTORIES = new Set(['node_modules', 'dist', 'build', 'out', 'target']);
+
+/** `.codewalk` 之下的分類由讀者自訂,`.codewalk/build/` 可能是「建置系統」主題,所以不套用排除。 */
+function shouldEnterDirectory(name: string, insideWalkDirectory: boolean): boolean {
+  if (insideWalkDirectory || name === WALK_DIRECTORY) return true;
+  return !name.startsWith('.') && !EXCLUDED_DIRECTORIES.has(name);
 }
 
-/**
- * 列出 workspace 中所有導讀檔的絕對路徑。
- *
- * @returns `.codewalk/` 不存在或無法讀取時回傳空陣列——沒有導讀不是錯誤,
- * 面板顯示空列表即可
- */
-export async function findCodewalkFiles(workspaceRoot: string): Promise<string[]> {
-  const codewalkDir = join(workspaceRoot, '.codewalk');
-  let entries: string[];
+/** 連結目標是否為目錄;斷掉的連結視為否,讓它比照壞檔以檔名列出。 */
+async function pointsToDirectory(path: string): Promise<boolean> {
   try {
-    entries = await readdir(codewalkDir);
+    return (await stat(path)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** 遞迴收集導讀檔的相對路徑(正斜線,未排序)。讀不到的目錄安靜略過,不影響其他結果。 */
+async function collectWalkFiles(
+  absoluteDir: string,
+  relativeDir: string,
+  insideWalkDirectory: boolean,
+): Promise<string[]> {
+  let entries: Dirent[];
+  try {
+    entries = await readdir(absoluteDir, { withFileTypes: true });
   } catch {
     return [];
   }
-  return filterCodewalkFileNames(entries).map((name) => join(codewalkDir, name));
+  const found = await Promise.all(
+    entries.map(async (entry) => {
+      const absolutePath = join(absoluteDir, entry.name);
+      const relativePath = relativeDir ? `${relativeDir}/${entry.name}` : entry.name;
+      const isWalkName = entry.name.endsWith(WALK_FILE_SUFFIX);
+      // 不跟隨指向目錄的連結,避免循環與重複;根目錄的 `.codewalk` 是唯一例外
+      const isRootWalkDirectory = relativePath === WALK_DIRECTORY;
+
+      let isDirectory = entry.isDirectory();
+      if (entry.isSymbolicLink()) {
+        if (!isWalkName && !isRootWalkDirectory) return [];
+        isDirectory = await pointsToDirectory(absolutePath);
+        if (isDirectory && !isRootWalkDirectory) return [];
+      }
+      if (isDirectory) {
+        if (!shouldEnterDirectory(entry.name, insideWalkDirectory)) return [];
+        return collectWalkFiles(
+          absolutePath,
+          relativePath,
+          insideWalkDirectory || entry.name === WALK_DIRECTORY,
+        );
+      }
+      return isWalkName ? [relativePath] : [];
+    }),
+  );
+  return found.flat();
+}
+
+/**
+ * 列出 workspace 中所有導讀檔的絕對路徑,依 workspace 相對路徑(正斜線)排序,
+ * 順序不隨作業系統與檔案系統浮動。
+ *
+ * @returns 找不到任何導讀時回傳空陣列——沒有導讀不是錯誤,面板顯示空列表即可
+ *
+ * @remarks
+ * 自行走訪而不用 `vscode.workspace.findFiles`:後者受使用者的 `files.exclude`
+ * 影響,無法與 JetBrains 版得到相同結果,也會讓本模組依賴 vscode 而無法單元測試。
+ */
+export async function findCodewalkFiles(workspaceRoot: string): Promise<string[]> {
+  const relativePaths = await collectWalkFiles(workspaceRoot, '', false);
+  return relativePaths.sort().map((path) => join(workspaceRoot, path));
 }
 
 /**
@@ -65,7 +122,7 @@ export async function loadCodewalkFile(filePath: string): Promise<ValidationResu
  *
  * @remarks
  * 兩個查詢以回呼傳入而非直接相依 store,是為了讓本模組不必碰 vscode 的
- * workspaceState,維持可獨立測試。驗證失敗的檔案仍會列出(標題退回檔名),
+ * workspaceState,維持可獨立測試。驗證失敗或讀不到的檔案仍會列出(標題退回檔名),
  * 讓讀者點得進去看到錯誤訊息,而不是安靜消失。
  */
 export async function listWalkFiles(
@@ -77,18 +134,20 @@ export async function listWalkFiles(
   // 並行讀取:Promise.all 保證回傳順序等同 filePaths,與檔案讀完的先後無關
   return Promise.all(
     filePaths.map(async (filePath) => {
-      const result = await loadCodewalkFile(filePath);
+      // 掃描後才被刪除、或沒有讀取權限的檔案:比照格式錯誤以檔名列出,不拖垮整份列表
+      const result = await loadCodewalkFile(filePath).catch(() => null);
       const summary: WalkFileSummary = {
         path: filePath,
-        title: result.valid ? result.value.title : basename(filePath),
+        relativePath: toWorkspaceRelativePath(workspaceRoot, filePath),
+        title: result?.valid ? result.value.title : basename(filePath),
       };
-      if (result.valid && getAttempt) {
+      if (result?.valid && getAttempt) {
         const lastAttempt = getAttempt(filePath, result.value.ref);
         if (lastAttempt) {
           summary.lastAttempt = lastAttempt;
         }
       }
-      if (result.valid && getProgress) {
+      if (result?.valid && getProgress) {
         const progress = getProgress(filePath, result.value.ref);
         if (progress) {
           summary.progress = progress;

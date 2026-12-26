@@ -6,6 +6,7 @@ import type {
   WebviewToHostMessage,
 } from '../shared/protocol';
 import { applyEditorTheme, onHighlightReady } from './highlight';
+import { resolveListKey, type ListItemRef } from './listKeyboard';
 import { el, icon } from './render/dom';
 import {
   applyPersistedUiState,
@@ -22,6 +23,7 @@ import {
   setPendingClear,
   submitQuiz,
   toggleAttemptMenu,
+  toggleFolder,
   toggleTerm,
   type FileListState,
   type PersistedUiState,
@@ -42,6 +44,7 @@ import {
   type AskAgentFeedback,
   type AskAgentTargetInfo,
 } from './render';
+import { buildWalkTree } from './walkTree';
 
 declare function acquireVsCodeApi(): {
   postMessage: (message: WebviewToHostMessage) => void;
@@ -59,7 +62,8 @@ setLocale(resolveLocale(document.documentElement.lang));
 
 type Screen = FileListState | { screen: 'error'; message: string } | WalkingState | QuizState | QuizResult;
 
-let current: Screen = createFileListState([]);
+// host 回覆前是「尋找中」,不是「沒有導讀」
+let current: Screen = createFileListState(null);
 // 檔案跳轉失敗(如檔案不存在)是「這一步的暫時性警告」,不屬於導覽狀態機的一部分,
 // 所以獨立用一個變數保管,切換 step 時清空。
 let stepJumpError: string | null = null;
@@ -74,6 +78,11 @@ let lastWalkingStepIndex: number | null = null;
 // 操作者會被彈回文件最前面、得重新 Tab 一輪。記住最近一次互動過選單的導讀
 // 路徑,重繪後把焦點還給同一列對應的控制項。
 let menuFocusPath: string | null = null;
+// 同上,但用於資料夾列與導讀標題:重繪前焦點所在,或剛展開、收合的資料夾。
+let listItemFocus: ListItemRef | null = null;
+// 列表狀態每次收到 walkFileList 都會重建,收合狀態要跨越進出導讀與重新載入,所以
+// 另外保管。webview 被重建時回到全部展開,屬可接受的退化,不寫入 setState。
+let collapsedFolders: ReadonlySet<string> = new Set();
 // walkRestored 到達時若要還原捲動位置,得等 render() 把新畫面畫出來後才能設定
 // window.scrollTo——用這個變數把「該還原到哪」從訊息處理帶到 render() 之後。
 let pendingScrollRestore: number | null = null;
@@ -113,6 +122,28 @@ function persistUiState(): void {
   vscode.setState(state);
 }
 
+/** 該元素是資料夾列或導讀標題時回傳其識別;列上的其他按鈕(接續、選單)不算。 */
+function listItemRefOf(element: Element | null): ListItemRef | null {
+  if (!(element instanceof HTMLElement)) return null;
+  if (element.classList.contains('codewalk-folder-item')) {
+    return { kind: 'folder', path: element.dataset.folderPath ?? '' };
+  }
+  if (element.classList.contains('codewalk-file-item')) {
+    return { kind: 'walk', path: element.dataset.walkPath ?? '' };
+  }
+  return null;
+}
+
+/** 把焦點移到列表項目;項目已不在畫面上時不動作。 */
+function focusListItem(root: HTMLElement, target: ListItemRef): void {
+  Array.from(root.querySelectorAll<HTMLElement>('.codewalk-folder-item, .codewalk-file-item'))
+    .find((element) => {
+      const ref = listItemRefOf(element);
+      return ref?.kind === target.kind && ref.path === target.path;
+    })
+    ?.focus();
+}
+
 function restoreFileListFocus(root: HTMLElement, state: FileListState): void {
   if (state.openMenuPath !== null) {
     // 選單剛展開(或維持展開中的確認態):焦點直接落在選單項目上,不需要
@@ -120,7 +151,10 @@ function restoreFileListFocus(root: HTMLElement, state: FileListState): void {
     root.querySelector<HTMLButtonElement>('.codewalk-attempt-menu-item')?.focus();
     return;
   }
-  if (menuFocusPath === null) return;
+  if (menuFocusPath === null) {
+    if (listItemFocus) focusListItem(root, listItemFocus);
+    return;
+  }
   const path = menuFocusPath;
   menuFocusPath = null;
   const row = Array.from(root.querySelectorAll<HTMLElement>('.codewalk-file-item-row')).find(
@@ -145,21 +179,20 @@ function isInsideAttemptMenu(event: MouseEvent): boolean {
 function render(): void {
   const root = document.getElementById('app');
   if (!root) return;
+  // 任何訊息(例如列表更新、主題切換)都會重繪,焦點要跟著回到同一個項目
+  listItemFocus ??= listItemRefOf(document.activeElement);
   root.innerHTML = '';
 
   if (current.screen === 'fileList') {
     lastWalkingStepIndex = null;
     root.appendChild(
-      renderFileList(
-        current.files,
-        { openMenuPath: current.openMenuPath, pendingClearPath: current.pendingClearPath },
-        {
-          onSelect: onSelectFile,
-          onToggleMenu: onToggleAttemptMenu,
-          onTriggerClear: onTriggerClearAttempt,
-          onResume: onResumeWalk,
-        },
-      ),
+      renderFileList(current.files, current, {
+        onSelect: onSelectFile,
+        onToggleMenu: onToggleAttemptMenu,
+        onTriggerClear: onTriggerClearAttempt,
+        onResume: onResumeWalk,
+        onToggleFolder: onToggleFolder,
+      }),
     );
     restoreFileListFocus(root, current);
   } else if (current.screen === 'error') {
@@ -205,6 +238,7 @@ function render(): void {
       }),
     );
   }
+  listItemFocus = null;
   persistUiState();
 }
 
@@ -225,6 +259,30 @@ function onToggleAttemptMenu(path: string): void {
   menuFocusPath = path;
   current = toggleAttemptMenu(current, path);
   render();
+}
+
+function onToggleFolder(folderPath: string): void {
+  if (current.screen !== 'fileList') return;
+  // 選單會隨資料夾操作關閉,不該在下一次重繪時把焦點搶回去
+  menuFocusPath = null;
+  listItemFocus = { kind: 'folder', path: folderPath };
+  current = toggleFolder(current, folderPath);
+  collapsedFolders = current.collapsedFolders;
+  render();
+}
+
+/** 焦點在資料夾列或導讀標題上時,以方向鍵移動與展開收合(規則見 `ui/listKeyboard.ts`)。 */
+function onListArrowKey(event: KeyboardEvent, state: FileListState): void {
+  if (!event.key.startsWith('Arrow') || state.files === null || state.openMenuPath !== null) return;
+  if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+  const focused = listItemRefOf(document.activeElement);
+  const root = document.getElementById('app');
+  if (!focused || !root) return;
+  // 到達首尾時也攔截,避免焦點停在原處、頁面卻捲動
+  event.preventDefault();
+  const action = resolveListKey(buildWalkTree(state.files), state.collapsedFolders, focused, event.key);
+  if (action?.type === 'focus') focusListItem(root, action.target);
+  else if (action?.type === 'toggle') onToggleFolder(action.folderPath);
 }
 
 function onTriggerClearAttempt(path: string): void {
@@ -341,7 +399,7 @@ function onRestartWalk(): void {
 
 function onBackToList(): void {
   if (current.screen === 'quizResult' || current.screen === 'walking' || current.screen === 'error') {
-    current = createFileListState([]);
+    current = createFileListState(null, collapsedFolders);
     render();
     // 不能重用 webviewReady——host 用 currentWalk 是否存在判斷「該不該回灌
     // walkRestored」,若沿用 webviewReady 會讓 host 誤以為仍在同一份導讀,
@@ -354,7 +412,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebviewMessage>) =
   const msg = event.data;
   switch (msg.type) {
     case 'walkFileList':
-      current = createFileListState(msg.files);
+      current = createFileListState(msg.files, collapsedFolders);
       break;
     case 'walkLoaded':
       // createWalkingState() 固定從 stepIndex 0 起始(既有函式,原本只給「一律從
@@ -456,6 +514,8 @@ window.addEventListener('keydown', (event: KeyboardEvent) => {
       menuFocusPath = current.openMenuPath;
       current = closeAttemptMenu(current);
       render();
+    } else {
+      onListArrowKey(event, current);
     }
     return;
   }

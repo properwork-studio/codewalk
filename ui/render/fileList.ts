@@ -6,6 +6,7 @@ import { t } from '../../shared/i18n';
 import type { AttemptSummary, WalkFileSummary } from '../../shared/protocol';
 import { renderMarkdownInline } from '../markdown';
 import { formatAbsoluteDateTime, formatRelativeTime } from '../relativeTime';
+import { buildWalkTree, type WalkFolderNode, type WalkTreeNode } from '../walkTree';
 import { el, icon } from './dom';
 
 /** 導讀列表各項互動的回呼;由 `ui/main.ts` 提供,一律轉成送往 host 的訊息。 */
@@ -14,6 +15,7 @@ export interface FileListHandlers {
   onToggleMenu: (path: string) => void;
   onTriggerClear: (path: string) => void;
   onResume: (path: string) => void;
+  onToggleFolder: (folderPath: string) => void;
 }
 
 /**
@@ -97,65 +99,129 @@ function renderAttemptMenu(
   return wrapper;
 }
 
+/** 列表畫面中會影響渲染的狀態,對應 `FileListState` 的同名欄位。 */
+export interface FileListViewState {
+  openMenuPath: string | null;
+  pendingClearPath: string | null;
+  collapsedFolders: ReadonlySet<string>;
+}
+
 /**
- * 渲染導讀列表。每列的右側配件依資料出現與否決定,不保留空版位:有作答紀錄才有
- * 狀態圖示與更多動作選單,有進度才有接續按鈕。
+ * 單一導讀列。右側配件依資料出現與否決定,不保留空版位:有作答紀錄才有狀態圖示與
+ * 更多動作選單,有進度才有接續按鈕。
+ */
+function renderWalkRow(
+  file: WalkFileSummary,
+  state: FileListViewState,
+  handlers: FileListHandlers,
+): HTMLElement {
+  // 展開中的選單用 position:absolute 溢出到下一列的視覺範圍——row 本身若
+  // 沒有明確的 z-index,DOM 順序在後的下一列會蓋過它(row 沒有自己的堆疊
+  // 層級,絕對定位子元素只能在 row 內部比較 z-index,贏不了「後面的整列」)。
+  // 這顆 class 讓目前開著選單的那一列明確拿到較高的堆疊層級。
+  const isMenuOpen = state.openMenuPath === file.path;
+  const item = el('li', `codewalk-file-item-row${isMenuOpen ? ' has-open-menu' : ''}`);
+  item.dataset.walkPath = file.path;
+
+  const button = el('button', 'codewalk-file-item');
+  button.appendChild(icon('book'));
+  const titleSpan = el('span', 'codewalk-file-item-title');
+  // 顯示在 <button> 內部,onOpenLink 傳 null 避免巢狀 <button>(見 renderReference 的說明)。
+  titleSpan.appendChild(renderMarkdownInline(file.title, null));
+  button.appendChild(titleSpan);
+  button.dataset.walkPath = file.path;
+  button.addEventListener('click', () => handlers.onSelect(file.path));
+  item.appendChild(button);
+
+  // 順序:通過/未通過狀態 → 接續(可直接點擊觸發,常用動作不藏進選單)
+  // → 更多動作選單(分數細節、清除紀錄收在裡面,次要/破壞性操作才需要
+  // 多一步)。三者都是無底色純圖示,人工回饋:原本的色塊徽章太搶標題版面。
+  const actions = el('div', 'codewalk-file-item-actions');
+  if (file.lastAttempt) {
+    actions.appendChild(renderAttemptSummary(file.lastAttempt));
+  }
+
+  if (file.progress) {
+    actions.appendChild(renderContinueButton(file.path, file.progress.stepIndex, handlers.onResume));
+  }
+
+  if (file.lastAttempt) {
+    actions.appendChild(
+      renderAttemptMenu(file.path, state.openMenuPath === file.path, state.pendingClearPath === file.path, {
+        onToggleMenu: handlers.onToggleMenu,
+        onTriggerClear: handlers.onTriggerClear,
+      }),
+    );
+  }
+  // 包成一組:寬度不足時整組換到標題下一行,而不是把標題擠成逐字換行
+  if (actions.childElementCount > 0) item.appendChild(actions);
+
+  return item;
+}
+
+/**
+ * 資料夾列與其內容。用帶 `aria-expanded` 的按鈕加巢狀 `<ul>`,不用 ARIA tree:
+ * 導讀列內含接續、選單等多個按鈕,與 `treeitem` 的單一焦點模型衝突。收合時不渲染
+ * 內容,隱藏的導讀自然不會被 Tab 走到。
+ */
+function renderFolder(
+  folder: WalkFolderNode,
+  state: FileListViewState,
+  handlers: FileListHandlers,
+): HTMLElement {
+  const isCollapsed = state.collapsedFolders.has(folder.path);
+  const item = el('li', 'codewalk-folder');
+  const button = el('button', 'codewalk-folder-item');
+  button.dataset.folderPath = folder.path;
+  button.title = folder.path;
+  button.setAttribute('aria-expanded', String(!isCollapsed));
+  button.appendChild(icon(isCollapsed ? 'chevron-right' : 'chevron-down'));
+  button.appendChild(el('span', 'codewalk-folder-item-label', folder.label));
+  button.addEventListener('click', () => handlers.onToggleFolder(folder.path));
+  item.appendChild(button);
+  if (!isCollapsed) item.appendChild(renderTreeLevel(folder.children, state, handlers));
+  return item;
+}
+
+function renderTreeLevel(
+  nodes: WalkTreeNode[],
+  state: FileListViewState,
+  handlers: FileListHandlers,
+): HTMLElement {
+  const list = el('ul');
+  for (const node of nodes) {
+    list.appendChild(
+      node.kind === 'folder'
+        ? renderFolder(node, state, handlers)
+        : renderWalkRow(node.file, state, handlers),
+    );
+  }
+  return list;
+}
+
+/**
+ * 渲染導讀列表,依資料夾分層。
  *
- * @param files - 空陣列時顯示「找不到導讀檔案」的提示,而非空白畫面
+ * @param files - `null` 代表 host 還沒回覆,顯示尋找中;空陣列才是「找不到導讀檔案」
  */
 export function renderFileList(
-  files: WalkFileSummary[],
-  state: { openMenuPath: string | null; pendingClearPath: string | null },
+  files: WalkFileSummary[] | null,
+  state: FileListViewState,
   handlers: FileListHandlers,
 ): HTMLElement {
   const container = el('div', 'codewalk-file-list');
   container.appendChild(el('h2', undefined, t('fileList.title')));
+  if (files === null) {
+    const loading = el('p', 'codewalk-empty', t('fileList.loading'));
+    loading.setAttribute('role', 'status');
+    container.appendChild(loading);
+    return container;
+  }
   if (files.length === 0) {
     container.appendChild(el('p', 'codewalk-empty', t('fileList.empty')));
     return container;
   }
-  const list = el('ul');
-  for (const file of files) {
-    // 展開中的選單用 position:absolute 溢出到下一列的視覺範圍——row 本身若
-    // 沒有明確的 z-index,DOM 順序在後的下一列會蓋過它(row 沒有自己的堆疊
-    // 層級,絕對定位子元素只能在 row 內部比較 z-index,贏不了「後面的整列」)。
-    // 這顆 class 讓目前開著選單的那一列明確拿到較高的堆疊層級。
-    const isMenuOpen = state.openMenuPath === file.path;
-    const item = el('li', `codewalk-file-item-row${isMenuOpen ? ' has-open-menu' : ''}`);
-    item.dataset.walkPath = file.path;
-
-    const button = el('button', 'codewalk-file-item');
-    button.appendChild(icon('book'));
-    const titleSpan = el('span', 'codewalk-file-item-title');
-    // 顯示在 <button> 內部,onOpenLink 傳 null 避免巢狀 <button>(見 renderReference 的說明)。
-    titleSpan.appendChild(renderMarkdownInline(file.title, null));
-    button.appendChild(titleSpan);
-    button.addEventListener('click', () => handlers.onSelect(file.path));
-    item.appendChild(button);
-
-    // 順序:通過/未通過狀態 → 接續(可直接點擊觸發,常用動作不藏進選單)
-    // → 更多動作選單(分數細節、清除紀錄收在裡面,次要/破壞性操作才需要
-    // 多一步)。三者都是無底色純圖示,人工回饋:原本的色塊徽章太搶標題版面。
-    if (file.lastAttempt) {
-      item.appendChild(renderAttemptSummary(file.lastAttempt));
-    }
-
-    if (file.progress) {
-      item.appendChild(renderContinueButton(file.path, file.progress.stepIndex, handlers.onResume));
-    }
-
-    if (file.lastAttempt) {
-      item.appendChild(
-        renderAttemptMenu(file.path, state.openMenuPath === file.path, state.pendingClearPath === file.path, {
-          onToggleMenu: handlers.onToggleMenu,
-          onTriggerClear: handlers.onTriggerClear,
-        }),
-      );
-    }
-
-    list.appendChild(item);
-  }
-  container.appendChild(list);
+  container.appendChild(renderTreeLevel(buildWalkTree(files), state, handlers));
   return container;
 }
 

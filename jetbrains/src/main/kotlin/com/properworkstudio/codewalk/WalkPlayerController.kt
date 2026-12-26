@@ -210,11 +210,15 @@ class WalkPlayerController(private val project: Project, private val cs: Corouti
                 ready = true
                 sendTheme()
                 sendAskAgentTarget()
-                sendFileList()
                 val pending = pendingOpen
                 pendingOpen = null
                 // URI 指定的導讀取代「回灌原本的導讀」,而不是疊加(agent-bridge「取代而非疊加」)
-                if (pending != null) openWalkAt(pending) else sendRestoreIfActive()
+                // 有導讀要顯示時不先送列表:尋找可能較慢,讀者返回列表時本來就會重新請求
+                when {
+                    pending != null -> openWalkAt(pending)
+                    currentWalk != null -> sendRestoreIfActive()
+                    else -> sendFileList()
+                }
             }
             is WebviewToHostMessage.SelectWalkFile -> loadWalk(message.path, resume = false)
             is WebviewToHostMessage.ResumeWalk -> loadWalk(message.path, resume = true)

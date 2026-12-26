@@ -1,0 +1,5 @@
+[
+  "docs/intro.codewalk.json",
+  "packages/foo/.codewalk/tour.codewalk.json",
+  "root.codewalk.json"
+]

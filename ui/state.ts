@@ -12,16 +12,39 @@ import { scoreQuiz, type CodewalkFile } from '../shared/schema';
 /** 導讀列表畫面:選擇要走哪一份導讀。 */
 export interface FileListState {
   screen: 'fileList';
-  files: WalkFileSummary[];
+  /** `null` 代表 host 還沒回覆尋找結果,與「找過了但沒有導讀」的空陣列不同。 */
+  files: WalkFileSummary[] | null;
   /** 目前展開中的「更多動作」選單所屬導讀路徑;同一時間至多一份(design.md 決策 6)。 */
   openMenuPath: string | null;
   /** 選單內清除項目是否處於「確定清除?」二次確認態;只在對應選單展開時有意義。 */
   pendingClearPath: string | null;
+  /**
+   * 已收合的資料夾(workspace 相對路徑)。記「已收合」而非「已展開」,新出現的
+   * 資料夾才會自然展開。
+   */
+  collapsedFolders: ReadonlySet<string>;
 }
 
-/** 建立列表畫面,選單一律從收合狀態開始。 */
-export function createFileListState(files: WalkFileSummary[]): FileListState {
-  return { screen: 'fileList', files, openMenuPath: null, pendingClearPath: null };
+/**
+ * 建立列表畫面,選單一律從收合狀態開始。
+ *
+ * @param collapsedFolders - 要延續的收合狀態;省略時全部展開
+ */
+export function createFileListState(
+  files: WalkFileSummary[] | null,
+  collapsedFolders: ReadonlySet<string> = new Set(),
+): FileListState {
+  return { screen: 'fileList', files, openMenuPath: null, pendingClearPath: null, collapsedFolders };
+}
+
+/**
+ * 展開或收合一個資料夾,其他資料夾不受影響。一併關閉開啟中的選單——否則選單隨
+ * 資料夾藏起來後,再展開時會停在「確定清除?」。
+ */
+export function toggleFolder(state: FileListState, folderPath: string): FileListState {
+  const collapsedFolders = new Set(state.collapsedFolders);
+  if (!collapsedFolders.delete(folderPath)) collapsedFolders.add(folderPath);
+  return { ...closeAttemptMenu(state), collapsedFolders };
 }
 
 /** 收合選單並一併取消未完成的二次確認——重開選單時不該還停在「確定清除?」。 */

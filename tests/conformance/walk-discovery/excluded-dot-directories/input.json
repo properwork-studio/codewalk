@@ -1,0 +1,9 @@
+{
+  "files": [
+    ".codewalk/a.codewalk.json",
+    ".claude/worktrees/x/.codewalk/a.codewalk.json",
+    ".git/b.codewalk.json",
+    "packages/foo/.venv/c.codewalk.json",
+    ".codewalk-old/d.codewalk.json"
+  ]
+}

@@ -16,7 +16,7 @@ export interface AgentWalkListResult {
  * 才需要的欄位——這裡只挑 agent 需要的兩個
  */
 export function buildAgentWalkList(
-  files: WalkFileSummary[],
+  files: Pick<WalkFileSummary, 'path' | 'title'>[],
   workspaceRoot: string | undefined,
 ): AgentWalkListResult {
   return {

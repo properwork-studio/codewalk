@@ -546,11 +546,46 @@ button.codewalk-ask-agent-copy:hover:not(:disabled) {
   padding: 0;
 }
 
+/* 縮排刻意比檔案總管小:側邊欄約 300px 寬,每多一層都在壓縮導讀標題 */
+.codewalk-file-list ul ul {
+  padding-left: 0.75rem;
+}
+
+.codewalk-folder-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  width: 100%;
+  margin-bottom: 0.35rem;
+  padding: 0.25rem;
+  text-align: left;
+  color: var(--vscode-descriptionForeground);
+  background-color: transparent;
+  outline: none;
+}
+
+.codewalk-folder-item:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* 型別選擇器的理由同 button.codewalk-file-item:hover */
+button.codewalk-folder-item:hover:not(:disabled) {
+  background-color: var(--codewalk-hover-overlay, rgba(128, 128, 128, 0.2));
+}
+
+.codewalk-folder-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .codewalk-file-item {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  flex: 1;
+  /* 標題欄低於這個寬度時,由 row 的 flex-wrap 把右側按鈕整組換到下一行 */
+  flex: 1 1 10rem;
   min-width: 0;
   text-align: left;
   padding: 0.5rem 0.75rem;
@@ -590,12 +625,22 @@ button.codewalk-file-item:hover:not(:disabled) {
 .codewalk-file-item-row {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
   margin-bottom: 0.35rem;
   padding-right: 0.75rem;
   border-left: 3px solid transparent;
   background-color: var(--codewalk-surface-overlay, rgba(128, 128, 128, 0.08));
+}
+
+.codewalk-file-item-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-bottom: 0.23rem;
 }
 
 /* 選單展開時,整列的堆疊層級明確拉到比下一列高——修掉「第一次開啟選單被

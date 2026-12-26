@@ -39,16 +39,19 @@ data class WalkProgressSummary(val stepIndex: Int) {
 /**
  * 導讀列表中的單一項目。對應 TS 的 `WalkFileSummary`。
  *
+ * `relativePath`(正斜線)只供列表分組與顯示,選取仍以 `path` 為準。
  * `lastAttempt`、`progress` 在沒有紀錄或 ref 不符時省略;有 `progress` 時 webview 顯示接續入口。
  */
 data class WalkFileSummary(
     val path: String,
+    val relativePath: String,
     val title: String,
     val lastAttempt: AttemptSummary? = null,
     val progress: WalkProgressSummary? = null,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("path", path)
+        put("relativePath", relativePath)
         put("title", title)
         lastAttempt?.let { put("lastAttempt", it.toJson()) }
         progress?.let { put("progress", it.toJson()) }

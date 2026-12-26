@@ -18,18 +18,18 @@
       "anchor": "/**\n * One stop on the walk. Selecting a step opens `file` in the editor and\n * highlights lines `startLine` through `endLine` (both 1-based and inclusive).\n */\nexport interface CodewalkStep {\n  /** Short field — inline markdown only. See {@link CodewalkStep.narration}. */\n  title: string;\n  /** Path relative to the workspace root, using forward slashes. */\n  file: string;\n  /** First line of the region, 1-based and inclusive. */\n  startLine: number;\n  /** Last line of the region, 1-based and inclusive; must be >= `startLine`. */\n  endLine: number;"
     },
     {
-      "title": "extension 在 `.codewalk/` 找出所有導讀",
+      "title": "extension 在整個 workspace 找出所有導讀",
       "file": "src/walkLoader.ts",
-      "startLine": 71,
-      "endLine": 84,
-      "narration": "面板打開時,extension host 掃描 `.codewalk/`,平行讀取每個檔案並逐一驗證。\n\n格式壞掉的檔案**照樣列出來**(標題退回檔名),不會默默消失,讀者點進去就看得到哪裡出錯。",
-      "anchor": "export async function listWalkFiles(\n  workspaceRoot: string,\n  getAttempt?: (filePath: string, ref: string) => AttemptSummary | undefined,\n  getProgress?: (filePath: string, ref: string) => WalkProgressSummary | undefined,\n): Promise<WalkFileSummary[]> {\n  const filePaths = await findCodewalkFiles(workspaceRoot);\n  // 並行讀取:Promise.all 保證回傳順序等同 filePaths,與檔案讀完的先後無關\n  return Promise.all(\n    filePaths.map(async (filePath) => {\n      const result = await loadCodewalkFile(filePath);\n      const summary: WalkFileSummary = {\n        path: filePath,\n        title: result.valid ? result.value.title : basename(filePath),\n      };"
+      "startLine": 128,
+      "endLine": 143,
+      "narration": "面板打開時,extension host 掃描整個 workspace(略過依賴套件、建置產物與點開頭的目錄),平行讀取每個檔案並逐一驗證。\n\n格式壞掉的檔案**照樣列出來**(標題退回檔名),不會默默消失,讀者點進去就看得到哪裡出錯。",
+      "anchor": "export async function listWalkFiles(\n  workspaceRoot: string,\n  getAttempt?: (filePath: string, ref: string) => AttemptSummary | undefined,\n  getProgress?: (filePath: string, ref: string) => WalkProgressSummary | undefined,\n): Promise<WalkFileSummary[]> {\n  const filePaths = await findCodewalkFiles(workspaceRoot);\n  // 並行讀取:Promise.all 保證回傳順序等同 filePaths,與檔案讀完的先後無關\n  return Promise.all(\n    filePaths.map(async (filePath) => {\n      // 掃描後才被刪除、或沒有讀取權限的檔案:比照格式錯誤以檔名列出,不拖垮整份列表\n      const result = await loadCodewalkFile(filePath).catch(() => null);\n      const summary: WalkFileSummary = {\n        path: filePath,\n        relativePath: toWorkspaceRelativePath(workspaceRoot, filePath),\n        title: result?.valid ? result.value.title : basename(filePath),\n      };"
     },
     {
       "title": "host 和面板之間只靠訊息溝通",
       "file": "shared/protocol.ts",
-      "startLine": 159,
-      "endLine": 173,
+      "startLine": 161,
+      "endLine": 175,
       "narration": "側邊面板是一個沙盒網頁,不能開檔,也碰不到編輯器。所以兩邊只能透過這個檔案定義的型別化訊息溝通。\n\n狀態以 host 為準:現在在第幾步由 host 決定,再送出 `stepChanged`,面板只負責畫出來。",
       "terms": [
         {

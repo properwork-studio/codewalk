@@ -19,6 +19,7 @@ import {
 import { AttemptStore } from './attemptStore';
 import { buildCurrentStepSnapshot, type CurrentStepSnapshot } from './currentStepSnapshot';
 import { jumpToStep } from './fileJump';
+import { LatestRequest } from './latestRequest';
 import { ProgressStore } from './progressStore';
 import { getWorkspaceHead, isRefDrifted } from './refDrift';
 import { readSnippetPreviews } from './snippetPreview';
@@ -65,6 +66,8 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
   private pendingOpenRequest: { path: string; stepIndex?: number } | undefined;
   /** 同上,但用於 URI handler 判定為錯誤(沒有 workspace、路徑逸出)的情況。 */
   private pendingOpenError: string | undefined;
+  /** 尋找導讀的請求;開始載入導讀或顯示錯誤時失效,避免晚到的列表蓋掉畫面。 */
+  private readonly fileListRequest = new LatestRequest();
   private stepIndex = 0;
   private refDrifted = false;
   private anchorReport: AnchorReport | undefined;
@@ -154,6 +157,7 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
   /** 把 URI handler 的錯誤送進面板的錯誤畫面;面板還沒建立時延後到 `webviewReady`。 */
   private reportOpenUriError(message: string): void {
     if (this.view) {
+      this.fileListRequest.invalidate();
       this.post({ type: 'loadError', message });
     } else {
       this.pendingOpenError = message;
@@ -195,9 +199,11 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
           const message = this.pendingOpenError;
           this.pendingOpenError = undefined;
           this.post({ type: 'loadError', message });
+        } else if (this.currentWalk) {
+          // 不先送列表:尋找可能較慢,而讀者返回列表時本來就會重新請求
+          await this.sendRestoreIfActive();
         } else {
           await this.sendFileList();
-          await this.sendRestoreIfActive();
         }
         break;
       case 'selectWalkFile':
@@ -352,8 +358,10 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
   private async handleClearAttempt(path: string): Promise<void> {
     const root = getWorkspaceRoot();
     if (!root) return;
+    // 在等待清除之前就登記請求:讀者若在這段時間開啟導讀,這份列表才會被視為過期
+    const isCurrent = this.fileListRequest.begin();
     await this.attemptStore.clear(root, path);
-    await this.sendFileList();
+    await this.sendFileList(isCurrent);
   }
 
   private async handleJumpToSnippet(stepIndex: number, itemIndex: number): Promise<void> {
@@ -377,7 +385,8 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
     this.post({ type: 'themeChanged', theme, kind: currentThemeKind() });
   }
 
-  private async sendFileList(): Promise<void> {
+  /** 尋找導讀並送出列表;完成時若已過期(`isCurrent` 為 false)就捨棄結果。 */
+  private async sendFileList(isCurrent = this.fileListRequest.begin()): Promise<void> {
     const root = getWorkspaceRoot();
     if (!root) {
       this.post({ type: 'loadError', message: t('host.noWorkspace') });
@@ -388,6 +397,7 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
       (filePath, ref) => this.attemptStore.get(root, filePath, ref),
       (filePath, ref) => this.progressStore.get(root, filePath, ref),
     );
+    if (!isCurrent()) return;
     this.post({ type: 'walkFileList', files });
   }
 
@@ -418,6 +428,7 @@ export class WalkPlayerViewProvider implements vscode.WebviewViewProvider {
    * 5、6,walk-player capability「Quiz 作答紀錄的留存」MODIFIED requirement)。
    */
   private async loadWalk(path: string, options: { resume?: boolean } = {}): Promise<void> {
+    this.fileListRequest.invalidate();
     let result: Awaited<ReturnType<typeof loadCodewalkFile>>;
     try {
       result = await loadCodewalkFile(path);

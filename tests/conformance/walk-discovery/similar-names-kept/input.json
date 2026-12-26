@@ -1,0 +1,7 @@
+{
+  "files": [
+    "builders/a.codewalk.json",
+    "Vendor/Build/b.codewalk.json",
+    "my-dist/c.codewalk.json"
+  ]
+}

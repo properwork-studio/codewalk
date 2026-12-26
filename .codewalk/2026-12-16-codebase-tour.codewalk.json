@@ -9,7 +9,7 @@
       "file": "README.md",
       "startLine": 1,
       "endLine": 12,
-      "narration": "CodeWalk 是一個 VS Code extension:讀取 repo 裡 `.codewalk/` 目錄下的 JSON 檔,在側邊面板帶讀者一步一步走過程式碼。每一步會自動跳轉到對應的檔案行號並高亮,附上敘述、可收合的術語卡、程式碼片段,走完還有 quiz 自測。\n\n**你現在正在用它讀它自己**——這份導讀就是一個 `.codewalk.json`,住在這個 repo 的 `.codewalk/` 底下。\n\n有兩件事值得先記住,它們解釋了後面很多設計:\n\n1. **MVP 階段只做播放器,不做產生器**。JSON 從哪來不是這個 extension 的事——AI 產、手寫、別的工具產都可以。「產生」按鈕是二期。\n2. **`.codewalk.json` 是開放格式**。它不綁任何特定工具,所以格式本身就是這個產品的對外合約——這條在下一步之後會反覆出現。",
+      "narration": "CodeWalk 是一個 VS Code extension:讀取 repo 裡的 `*.codewalk.json`(通常放在 `.codewalk/` 目錄),在側邊面板帶讀者一步一步走過程式碼。每一步會自動跳轉到對應的檔案行號並高亮,附上敘述、可收合的術語卡、程式碼片段,走完還有 quiz 自測。\n\n**你現在正在用它讀它自己**——這份導讀就是一個 `.codewalk.json`,住在這個 repo 的 `.codewalk/` 底下。\n\n有兩件事值得先記住,它們解釋了後面很多設計:\n\n1. **MVP 階段只做播放器,不做產生器**。JSON 從哪來不是這個 extension 的事——AI 產、手寫、別的工具產都可以。「產生」按鈕是二期。\n2. **`.codewalk.json` 是開放格式**。它不綁任何特定工具,所以格式本身就是這個產品的對外合約——這條在下一步之後會反覆出現。",
       "terms": [
         {
           "term": "extension host",
@@ -91,8 +91,8 @@
           "kind": "snippet",
           "label": "頂層 CodewalkFile——注意 regenerateHint,第 15 步會用到",
           "file": "shared/schema.ts",
-          "startLine": 175,
-          "endLine": 200,
+          "startLine": 177,
+          "endLine": 202,
           "anchor": "export interface CodewalkFile {\n  /** Short field — inline markdown only. See {@link CodewalkStep.narration}. */\n  title: string;\n  /**\n   * The commit SHA this walk was generated against. The player compares it with\n   * the workspace HEAD and warns the reader when they differ, since line numbers\n   * may have drifted. Steps carrying an `anchor` get per-step detection instead,\n   * which is more precise.\n   */\n  ref: string;\n  /** The walk itself, played in order. At least one step is required. */\n  steps: CodewalkStep[];\n  /** Self-check questions shown after the last step. At least one is required. */\n  quiz: CodewalkQuizQuestion[];\n  /**\n   * How many correct answers count as a pass. Defaults to a simple majority,\n   * `ceil(quiz.length / 2)`. Must be between 1 and the number of questions.\n   */\n  passThreshold?: number;\n  /**\n   * How to regenerate this walk, described by whatever produced it — typically a\n   * command line. The player only displays it and copies it to the clipboard; it\n   * never parses or executes it.\n   */\n  regenerateHint?: string;\n}"
         },
         {
@@ -105,8 +105,8 @@
     {
       "title": "第 4 步:六種元件怎麼各驗各的——validateItem",
       "file": "shared/schema.ts",
-      "startLine": 382,
-      "endLine": 443,
+      "startLine": 384,
+      "endLine": 445,
       "narration": "`validateItem()` 是一個對 `kind` 的 switch,每個分支只檢查該種元件真正需要的欄位:`tip`/`todo` 只要 `text`,`reference` 要 `label` 加一個**合法的 http/https 網址**,`snippet` 要檔案與行號範圍,`diff` 還額外要 `oldStartLine` 與 `diffText`。\n\n兩個細節值得看:\n\n1. **`default` 分支會報錯**,不是安靜略過。未知的 `kind` 代表這份 JSON 來自比播放器更新的產生器,與其半吊子渲染,不如明確告訴讀者這份檔案讀不了。\n2. **`diffText` 有語意檢查**(`hasAtLeastOneChangedLine`)——至少要有一行以 `+` 或 `-` 開頭。沒有任何改動的內容語意上該用 `snippet` 表達,不算 diff。這是型別系統管不到、只能靠 validator 表達的規則。\n\n注意 `errors` 陣列是一路傳下去的(`errors.push(...)`),不是拋例外中斷。一次驗完全部,讀者一次看到所有問題,而不是修一個冒一個。",
       "terms": [
         {
@@ -119,8 +119,8 @@
           "kind": "snippet",
           "label": "isHttpUrl:reference.url 與 markdown 內嵌連結共用同一個判定",
           "file": "shared/schema.ts",
-          "startLine": 262,
-          "endLine": 278,
+          "startLine": 264,
+          "endLine": 280,
           "anchor": "/**\n * Whether a value is a well-formed http or https URL.\n *\n * @remarks\n * Shared deliberately: `reference.url` validation and the inline-link\n * degradation in `ui/markdown.ts` must agree on what counts as a usable link,\n * or a URL could pass validation and then render as unclickable text.\n */\nexport function isHttpUrl(value: unknown): value is string {\n  if (typeof value !== 'string') return false;\n  try {\n    const url = new URL(value);\n    return url.protocol === 'http:' || url.protocol === 'https:';\n  } catch {\n    return false;\n  }\n}"
         },
         {
@@ -138,8 +138,8 @@
     {
       "title": "第 5 步:為什麼要手寫一個 200 多行的 validator",
       "file": "shared/schema.ts",
-      "startLine": 492,
-      "endLine": 537,
+      "startLine": 494,
+      "endLine": 539,
       "narration": "`validateCodewalk()` 收 `unknown`,回傳一個 discriminated union:`{ valid: true, value }` 或 `{ valid: false, errors }`。呼叫端沒辦法忘記檢查——TypeScript 不讓你在確認 `valid` 之前碰 `value`。\n\n可能會想:為什麼不用 Zod 或 JSON Schema?幾個理由:\n\n- **零執行期相依**。這個檔案同時被 extension host 與 webview 兩邊 import,加一個 runtime 相依就是兩份 bundle 都變大\n- **錯誤訊息可以寫成人話**——雖然 `add-interface-localization` change(2026-08-08)之後這裡的訊息一律固定英文(它們是格式合約的診斷輸出,常被貼進 issue、CI log 等跨語言情境,見 `shared/i18n.ts` 檔頭的說明),但仍比函式庫產生的泛用訊息好懂得多,例如 `steps[3].endLine must not be less than startLine`\n- **可以塞進型別系統表達不了的規則**,像上一步的 `diffText` 語意檢查、`passThreshold` 必須落在 1 到題數之間、`optionExplanations` 長度必須等於 `options`\n\n代價是這 200 多行要自己維護。這是 rule of three 的另一面:**在確定會長期存在的核心合約上,手寫比引入抽象更划算**。",
       "items": [
         {
@@ -157,9 +157,9 @@
     {
       "title": "第 6 步:誰去讀那些 JSON——walkLoader",
       "file": "src/walkLoader.ts",
-      "startLine": 71,
-      "endLine": 100,
-      "narration": "`listWalkFiles()` 掃描 `.codewalk/` 目錄、讀取每個 `*.codewalk.json`、驗證,然後組出一份給面板顯示的清單。三個設計選擇:\n\n1. **`Promise.all` 而非逐一 await**。並行讀檔,而且回傳順序保證等同 `filePaths`,與哪個檔案先讀完無關——列表順序因此是穩定的\n2. **壞掉的檔案不會消失**,而是退回顯示檔名(`basename(filePath)`)。讀者看得到「這個檔案在,但讀不了」,而不是它憑空不見\n3. **`getAttempt` / `getProgress` 是注入進來的函式**,不是 import 進來的模組。walkLoader 因此完全不知道作答紀錄與閱讀進度存在哪、怎麼存——這讓它能在 Vitest 裡不碰 VS Code API 直接測\n\n上方的 `findCodewalkFiles()` 用 `try/catch` 包 `readdir`,目錄不存在就回空陣列。**沒有 `.codewalk/` 目錄是完全正常的狀態**(大部分 repo 都沒有),不是錯誤。",
+      "startLine": 128,
+      "endLine": 159,
+      "narration": "`listWalkFiles()` 掃描整個 workspace、讀取每個 `*.codewalk.json`、驗證,然後組出一份給面板顯示的清單。三個設計選擇:\n\n1. **`Promise.all` 而非逐一 await**。並行讀檔,而且回傳順序保證等同 `filePaths`,與哪個檔案先讀完無關——列表順序因此是穩定的\n2. **壞掉的檔案不會消失**,而是退回顯示檔名(`basename(filePath)`)。讀者看得到「這個檔案在,但讀不了」,而不是它憑空不見\n3. **`getAttempt` / `getProgress` 是注入進來的函式**,不是 import 進來的模組。walkLoader 因此完全不知道作答紀錄與閱讀進度存在哪、怎麼存——這讓它能在 Vitest 裡不碰 VS Code API 直接測\n\n上方的 `findCodewalkFiles()` 走訪整個 workspace,略過依賴套件、建置產物與點開頭的目錄,找不到就回空陣列。**沒有任何導讀是完全正常的狀態**(大部分 repo 都沒有),不是錯誤。",
       "terms": [
         {
           "term": "依賴注入",
@@ -169,14 +169,14 @@
       "items": [
         {
           "kind": "snippet",
-          "label": "副檔名過濾與排序被抽成純函式,方便獨立測試",
+          "label": "哪些目錄要略過是一個純函式;`.codewalk/` 之下一律不略過",
           "file": "src/walkLoader.ts",
-          "startLine": 18,
-          "endLine": 37,
-          "anchor": "export function filterCodewalkFileNames(fileNames: string[]): string[] {\n  return fileNames.filter((name) => name.endsWith('.codewalk.json')).sort();\n}\n\n/**\n * 列出 workspace 中所有導讀檔的絕對路徑。\n *\n * @returns `.codewalk/` 不存在或無法讀取時回傳空陣列——沒有導讀不是錯誤,\n * 面板顯示空列表即可\n */\nexport async function findCodewalkFiles(workspaceRoot: string): Promise<string[]> {\n  const codewalkDir = join(workspaceRoot, '.codewalk');\n  let entries: string[];\n  try {\n    entries = await readdir(codewalkDir);\n  } catch {\n    return [];\n  }\n  return filterCodewalkFileNames(entries).map((name) => join(codewalkDir, name));\n}"
+          "startLine": 24,
+          "endLine": 30,
+          "anchor": "const EXCLUDED_DIRECTORIES = new Set(['node_modules', 'dist', 'build', 'out', 'target']);\n\n/** `.codewalk` 之下的分類由讀者自訂,`.codewalk/build/` 可能是「建置系統」主題,所以不套用排除。 */\nfunction shouldEnterDirectory(name: string, insideWalkDirectory: boolean): boolean {\n  if (insideWalkDirectory || name === WALK_DIRECTORY) return true;\n  return !name.startsWith('.') && !EXCLUDED_DIRECTORIES.has(name);\n}"
         }
       ],
-      "anchor": "export async function listWalkFiles(\n  workspaceRoot: string,\n  getAttempt?: (filePath: string, ref: string) => AttemptSummary | undefined,\n  getProgress?: (filePath: string, ref: string) => WalkProgressSummary | undefined,\n): Promise<WalkFileSummary[]> {\n  const filePaths = await findCodewalkFiles(workspaceRoot);\n  // 並行讀取:Promise.all 保證回傳順序等同 filePaths,與檔案讀完的先後無關\n  return Promise.all(\n    filePaths.map(async (filePath) => {\n      const result = await loadCodewalkFile(filePath);\n      const summary: WalkFileSummary = {\n        path: filePath,\n        title: result.valid ? result.value.title : basename(filePath),\n      };\n      if (result.valid && getAttempt) {\n        const lastAttempt = getAttempt(filePath, result.value.ref);\n        if (lastAttempt) {\n          summary.lastAttempt = lastAttempt;\n        }\n      }\n      if (result.valid && getProgress) {\n        const progress = getProgress(filePath, result.value.ref);\n        if (progress) {\n          summary.progress = progress;\n        }\n      }\n      return summary;\n    }),\n  );\n}"
+      "anchor": "export async function listWalkFiles(\n  workspaceRoot: string,\n  getAttempt?: (filePath: string, ref: string) => AttemptSummary | undefined,\n  getProgress?: (filePath: string, ref: string) => WalkProgressSummary | undefined,\n): Promise<WalkFileSummary[]> {\n  const filePaths = await findCodewalkFiles(workspaceRoot);\n  // 並行讀取:Promise.all 保證回傳順序等同 filePaths,與檔案讀完的先後無關\n  return Promise.all(\n    filePaths.map(async (filePath) => {\n      // 掃描後才被刪除、或沒有讀取權限的檔案:比照格式錯誤以檔名列出,不拖垮整份列表\n      const result = await loadCodewalkFile(filePath).catch(() => null);\n      const summary: WalkFileSummary = {\n        path: filePath,\n        relativePath: toWorkspaceRelativePath(workspaceRoot, filePath),\n        title: result?.valid ? result.value.title : basename(filePath),\n      };\n      if (result?.valid && getAttempt) {\n        const lastAttempt = getAttempt(filePath, result.value.ref);\n        if (lastAttempt) {\n          summary.lastAttempt = lastAttempt;\n        }\n      }\n      if (result?.valid && getProgress) {\n        const progress = getProgress(filePath, result.value.ref);\n        if (progress) {\n          summary.progress = progress;\n        }\n      }\n      return summary;\n    }),\n  );\n}"
     },
     {
       "title": "第 7 步:extension 的入口 activate()",
@@ -207,8 +207,8 @@
     {
       "title": "第 8 步:webview 的 HTML 是 host 手工組出來的(CSP 與 nonce)",
       "file": "src/viewProvider.ts",
-      "startLine": 524,
-      "endLine": 555,
+      "startLine": 535,
+      "endLine": 566,
       "narration": "面板裡的 HTML 沒有對應的 `.html` 檔,是這個字串樣板組出來的。三個非做不可的動作:\n\n1. **`asWebviewUri()`**:webview 在自己的沙箱裡,不能直接用檔案路徑。所有資源(js/css/字型)都得轉成特殊的 `vscode-webview://` URI,而且來源限定在 `localResourceRoots` 允許的目錄內(這裡只開放 `dist/`)。\n2. **CSP + nonce**:`default-src 'none'` 預設封死一切,再逐項開放。`script-src 'nonce-...'` 表示只有帶正確 nonce 屬性的 `<script>` 才准執行——nonce 每次載入重新亂數產生,注入進來的腳本猜不到,自然執行不了。\n3. **`<link>` 的順序是有意義的**。中間那段註解說明:codicon.css 用 `font` 這個 shorthand 設定 `.codicon` 的字級,跟 theme.css 的覆寫 selector specificity 打平——specificity 相同時 cascade 後者勝,所以 theme.css 必須排在後面,覆寫才生效。\n\n第 3 點是那種讀原始碼看不出來、只能靠註解留住的知識。這個 repo 到處都是這種註解,它們比程式碼本身更難重建。\n\n**第四個小動作**:`<html lang=\"${htmlLang}\">` 也在這裡決定。`getLocale()` 讀的是 `activate()` 第一行已經算好的語言,轉成語意正確的 HTML 語言標籤(`zh-Hant` 或 `en`)寫進標籤——webview 開機時再從 `document.documentElement.lang` 讀回同一個值,兩邊靠這一個字串同步,不需要額外的 postMessage 欄位。",
       "terms": [
         {
@@ -236,8 +236,8 @@
     {
       "title": "第 9 步:兩層之間唯一的管道——postMessage 協定",
       "file": "shared/protocol.ts",
-      "startLine": 159,
-      "endLine": 198,
+      "startLine": 161,
+      "endLine": 200,
       "narration": "extension host 與 webview 是兩個不同的執行環境:host 是 Node.js,能碰檔案系統與 VS Code API;webview 是沙箱裡的瀏覽器環境,只能做 DOM。**它們之間唯一的溝通方式是 `postMessage`**,而這個檔案就是那份協定的單一定義處。\n\n`HostToWebviewMessage` 這個聯集列出 host 能送的每一種訊息。值得注意的是它們攜帶的東西:\n\n- `walkLoaded` 一次帶齊 `walk` + `stepIndex` + `refDrifted` + `anchorReport` + `snippetPreviews`——**webview 拿到就能畫完整個畫面,不需要再往回問**\n- `walkRestored` 欄位跟 `walkLoaded` 完全一樣,卻是獨立的一種訊息。因為語意不同:一個是「讀者選了新導讀」(該跳轉編輯器),一個是「面板被重建了,把畫面還給你」(**不該**動編輯器)。同樣的資料、不同的意圖,分成兩種訊息比多加一個布林旗標清楚\n\n這種「一次送齊」的設計讓 webview 不需要任何非同步查詢,狀態更新是原子的:收到訊息 → 換掉狀態 → 重繪。",
       "terms": [
         {
@@ -254,8 +254,8 @@
           "kind": "snippet",
           "label": "webview → host 的訊息種類,以及 backToList 為何不能重用 webviewReady",
           "file": "shared/protocol.ts",
-          "startLine": 222,
-          "endLine": 255,
+          "startLine": 224,
+          "endLine": 257,
           "anchor": "export type WebviewToHostMessage =\n  /** webview 腳本啟動完成。host 回以主題、導讀列表,必要時回灌目前導讀。 */\n  | { type: 'webviewReady' }\n  /** 從列表選定一份導讀,從第一步開始。 */\n  | { type: 'selectWalkFile'; path: string }\n  | { type: 'nextStep' }\n  | { type: 'prevStep' }\n  /** 直接跳到指定步驟。也用於重播當前步驟的跳轉(取消 quiz、重走導讀、開啟失準檔案)。 */\n  | { type: 'jumpToStep'; stepIndex: number }\n  /** 送出 quiz 答案。未作答的題目以 -1 表示(見 shared/schema.ts 的 scoreQuiz)。 */\n  | { type: 'quizSubmitted'; answers: number[] }\n  /** 開啟外部連結。host 交給 VS Code 處理,webview 本身無法開啟瀏覽器。 */\n  | { type: 'openReference'; url: string }\n  /** 點擊 snippet 或 diff 的標題列,跳到它指向的位置。 */\n  | { type: 'jumpToSnippet'; stepIndex: number; itemIndex: number }\n  /** 清除某份導讀的 Quiz 作答紀錄。 */\n  | { type: 'clearAttempt'; path: string }\n  /** 把導讀的 regenerateHint 複製到剪貼簿。 */\n  | { type: 'copyRegenerateHint' }\n  /**\n   * 把目前步驟(可選地帶框選文字)交給 AI 助手。`selection` 省略代表問整步,\n   * 不另立布林欄位——意圖本來就是同一個,差別只在送到哪(design.md 決策 7)。\n   */\n  | { type: 'askAgent'; destination: AskAgentDestination; selection?: string }\n  /** 從列表接續上次的閱讀進度;與 selectWalkFile 的差別是起始步驟與不跳轉編輯器。 */\n  | { type: 'resumeWalk'; path: string }\n  /** 把編輯器帶回目前步驟的位置(面板按鈕或 Home 鍵)。 */\n  | { type: 'revealCurrentStep' }\n  /**\n   * 從走讀/quiz 結果畫面返回列表——與 webviewReady 分開,因為 host 用\n   * currentWalk 是否存在判斷「該不該回灌 walkRestored」(design.md 決策 1);\n   * 若沿用 webviewReady 讓 host 誤以為仍在同一份導讀,回列表會被立刻拉回去。\n   */\n  | { type: 'backToList' };"
         },
         {
@@ -268,8 +268,8 @@
     {
       "title": "第 10 步:host 不信任 webview 送來的任何東西",
       "file": "shared/protocol.ts",
-      "startLine": 271,
-      "endLine": 316,
+      "startLine": 273,
+      "endLine": 318,
       "narration": "上一步定義的 `WebviewToHostMessage` 是編譯期的型別。但 TypeScript 的型別編譯後就消失了——`onDidReceiveMessage` 實際收到的是 `unknown`。\n\n`parseWebviewToHostMessage()` 就是那道把 `unknown` 變回型別的關卡。它對 `d.type` 做 switch,每個分支**逐一檢查該訊息真正需要的欄位型別**,對不上就回傳 `null`,host 直接忽略。\n\n這不是形式主義。webview 裡跑的是任意 JavaScript,而導讀 JSON 可能來自別人的 repo——「host 一律不信任 webview」是這個架構的預設姿態,跟瀏覽器不信任前端送來的表單是同一個道理。\n\n注意每個分支的寫法:`typeof d.path === 'string' ? { type: 'selectWalkFile', path: d.path } : null`。它**重新建構**一個乾淨的物件,而不是把原始物件轉型後放行。這樣即使對方多送了欄位,也不會被夾帶進 host 的處理流程。",
       "items": [
         {
@@ -287,8 +287,8 @@
     {
       "title": "第 11 步:載入一份導讀時,host 做了哪五件事",
       "file": "src/viewProvider.ts",
-      "startLine": 420,
-      "endLine": 467,
+      "startLine": 430,
+      "endLine": 478,
       "narration": "`loadWalk()` 是整個 host 端最密集的一段。讀者點一份導讀,依序發生:\n\n1. **讀檔 + 驗證**——失敗就送 `loadError`,把所有錯誤用 `; ` 串起來給讀者看,流程到此為止\n2. **比對 ref 與 HEAD**——算出 `refDrifted`(第 12 步)\n3. **建錨驗證報告**——`buildAnchorReport()` 逐步檢查每個錨點是否還對得上(第 14、15 步)\n4. **決定起始步驟**——這裡是 `resume` 選項的分水嶺\n5. **一次送齊 `walkLoaded`**,然後(視情況)跳轉編輯器\n\n第 4、5 點的細節值得停一下。決定起始步驟的是這一行:\n\n`this.stepIndex = Math.min(Math.max(progress?.stepIndex ?? 0, 0), maxIndex);`\n\n它同時處理三件事:沒有進度就從 0 開始、進度不可能是負的、**進度不可能超過現有步數**。最後一項是真實會發生的情況——導讀重新產生後步驟變少,舊進度就會越界。用 clamp 一次擋掉,不需要特判。\n\n最後 `if (!options.resume)` 才跳轉編輯器。**接續閱讀不該擅自打開檔案**——讀者可能正在看別的東西,恢復閱讀位置是面板自己的事,不該動編輯器。這條規則在第 23 步的面板重建路徑上再次出現。",
       "terms": [
         {
@@ -301,16 +301,16 @@
           "kind": "snippet",
           "label": "handleMessage:webview 送來的每種訊息各自對應一個處理",
           "file": "src/viewProvider.ts",
-          "startLine": 181,
-          "endLine": 244,
-          "anchor": "  private async handleMessage(raw: unknown): Promise<void> {\n    const msg = parseWebviewToHostMessage(raw);\n    if (!msg) return;\n\n    switch (msg.type) {\n      case 'webviewReady':\n        await this.sendTheme();\n        this.sendAskAgentTarget();\n        if (this.pendingOpenRequest) {\n          const { path, stepIndex } = this.pendingOpenRequest;\n          this.pendingOpenRequest = undefined;\n          await this.loadWalk(path);\n          if (stepIndex !== undefined) await this.setStep(stepIndex);\n        } else if (this.pendingOpenError) {\n          const message = this.pendingOpenError;\n          this.pendingOpenError = undefined;\n          this.post({ type: 'loadError', message });\n        } else {\n          await this.sendFileList();\n          await this.sendRestoreIfActive();\n        }\n        break;\n      case 'selectWalkFile':\n        await this.loadWalk(msg.path);\n        break;\n      case 'resumeWalk':\n        await this.loadWalk(msg.path, { resume: true });\n        break;\n      case 'revealCurrentStep':\n        await this.jumpToCurrentStep();\n        break;\n      case 'nextStep':\n        await this.moveStep(1);\n        break;\n      case 'prevStep':\n        await this.moveStep(-1);\n        break;\n      case 'jumpToStep':\n        await this.setStep(msg.stepIndex);\n        break;\n      case 'quizSubmitted':\n        await this.handleQuizSubmitted(msg.answers);\n        break;\n      case 'openReference':\n        await vscode.env.openExternal(vscode.Uri.parse(msg.url));\n        break;\n      case 'jumpToSnippet':\n        await this.handleJumpToSnippet(msg.stepIndex, msg.itemIndex);\n        break;\n      case 'clearAttempt':\n        await this.handleClearAttempt(msg.path);\n        break;\n      case 'copyRegenerateHint':\n        await this.handleCopyRegenerateHint();\n        break;\n      case 'askAgent':\n        await this.handleAskAgent(msg.destination, msg.selection);\n        break;\n      case 'backToList':\n        this.clearActiveWalk();\n        await this.sendFileList();\n        break;\n    }\n  }"
+          "startLine": 185,
+          "endLine": 250,
+          "anchor": "  private async handleMessage(raw: unknown): Promise<void> {\n    const msg = parseWebviewToHostMessage(raw);\n    if (!msg) return;\n\n    switch (msg.type) {\n      case 'webviewReady':\n        await this.sendTheme();\n        this.sendAskAgentTarget();\n        if (this.pendingOpenRequest) {\n          const { path, stepIndex } = this.pendingOpenRequest;\n          this.pendingOpenRequest = undefined;\n          await this.loadWalk(path);\n          if (stepIndex !== undefined) await this.setStep(stepIndex);\n        } else if (this.pendingOpenError) {\n          const message = this.pendingOpenError;\n          this.pendingOpenError = undefined;\n          this.post({ type: 'loadError', message });\n        } else if (this.currentWalk) {\n          // 不先送列表:尋找可能較慢,而讀者返回列表時本來就會重新請求\n          await this.sendRestoreIfActive();\n        } else {\n          await this.sendFileList();\n        }\n        break;\n      case 'selectWalkFile':\n        await this.loadWalk(msg.path);\n        break;\n      case 'resumeWalk':\n        await this.loadWalk(msg.path, { resume: true });\n        break;\n      case 'revealCurrentStep':\n        await this.jumpToCurrentStep();\n        break;\n      case 'nextStep':\n        await this.moveStep(1);\n        break;\n      case 'prevStep':\n        await this.moveStep(-1);\n        break;\n      case 'jumpToStep':\n        await this.setStep(msg.stepIndex);\n        break;\n      case 'quizSubmitted':\n        await this.handleQuizSubmitted(msg.answers);\n        break;\n      case 'openReference':\n        await vscode.env.openExternal(vscode.Uri.parse(msg.url));\n        break;\n      case 'jumpToSnippet':\n        await this.handleJumpToSnippet(msg.stepIndex, msg.itemIndex);\n        break;\n      case 'clearAttempt':\n        await this.handleClearAttempt(msg.path);\n        break;\n      case 'copyRegenerateHint':\n        await this.handleCopyRegenerateHint();\n        break;\n      case 'askAgent':\n        await this.handleAskAgent(msg.destination, msg.selection);\n        break;\n      case 'backToList':\n        this.clearActiveWalk();\n        await this.sendFileList();\n        break;\n    }\n  }"
         },
         {
           "kind": "tip",
           "text": "同一個 class 裡的 `setStep()` 順序是:先 clamp、**再存進度**、送 `stepChanged`、最後跳轉編輯器。存進度排在送訊息之前,是為了讓「讀到第幾步」在畫面更新前就已經落地——即使緊接著編輯器崩了,進度也還在。"
         }
       ],
-      "anchor": "  private async loadWalk(path: string, options: { resume?: boolean } = {}): Promise<void> {\n    let result: Awaited<ReturnType<typeof loadCodewalkFile>>;\n    try {\n      result = await loadCodewalkFile(path);\n    } catch {\n      // 檔案不存在或無法讀取時 loadCodewalkFile() 直接拋出(walkLoader.ts 的\n      // @throws 說明)——只有 JSON 格式錯誤才會走 { valid: false } 的優雅路徑。\n      // URI handler 帶進來的路徑是外部程序給的字串,指向不存在的檔案是完全\n      // 合理會發生的情況,不能讓它變成沒人接的 rejection(ask-agent capability\n      // 「不可用時明確告知」的同一個精神)。\n      this.post({ type: 'loadError', message: t('host.fileNotFound', { file: path }) });\n      return;\n    }\n    if (!result.valid) {\n      this.post({ type: 'loadError', message: result.errors.join('; ') });\n      return;\n    }\n\n    this.currentWalk = result.value;\n    this.currentWalkPath = path;\n    this.refDrifted = false;\n\n    const root = getWorkspaceRoot();\n    if (root) {\n      const head = await getWorkspaceHead(root);\n      this.refDrifted = head !== null && isRefDrifted(head, result.value.ref);\n      this.anchorReport = buildAnchorReport(root, result.value);\n    } else {\n      this.anchorReport = emptyAnchorReport(result.value);\n    }\n\n    const maxIndex = this.currentWalk.steps.length - 1;\n    const progress =\n      options.resume && root ? this.progressStore.get(root, path, result.value.ref) : undefined;\n    this.stepIndex = Math.min(Math.max(progress?.stepIndex ?? 0, 0), maxIndex);\n\n    this.post({\n      type: 'walkLoaded',\n      walk: this.currentWalk,\n      stepIndex: this.stepIndex,\n      refDrifted: this.refDrifted,\n      anchorReport: this.anchorReport,\n      snippetPreviews: await this.readCurrentSnippetPreviews(),\n    });\n    if (!options.resume) {\n      await this.jumpToCurrentStep();\n    }\n  }"
+      "anchor": "  private async loadWalk(path: string, options: { resume?: boolean } = {}): Promise<void> {\n    this.fileListRequest.invalidate();\n    let result: Awaited<ReturnType<typeof loadCodewalkFile>>;\n    try {\n      result = await loadCodewalkFile(path);\n    } catch {\n      // 檔案不存在或無法讀取時 loadCodewalkFile() 直接拋出(walkLoader.ts 的\n      // @throws 說明)——只有 JSON 格式錯誤才會走 { valid: false } 的優雅路徑。\n      // URI handler 帶進來的路徑是外部程序給的字串,指向不存在的檔案是完全\n      // 合理會發生的情況,不能讓它變成沒人接的 rejection(ask-agent capability\n      // 「不可用時明確告知」的同一個精神)。\n      this.post({ type: 'loadError', message: t('host.fileNotFound', { file: path }) });\n      return;\n    }\n    if (!result.valid) {\n      this.post({ type: 'loadError', message: result.errors.join('; ') });\n      return;\n    }\n\n    this.currentWalk = result.value;\n    this.currentWalkPath = path;\n    this.refDrifted = false;\n\n    const root = getWorkspaceRoot();\n    if (root) {\n      const head = await getWorkspaceHead(root);\n      this.refDrifted = head !== null && isRefDrifted(head, result.value.ref);\n      this.anchorReport = buildAnchorReport(root, result.value);\n    } else {\n      this.anchorReport = emptyAnchorReport(result.value);\n    }\n\n    const maxIndex = this.currentWalk.steps.length - 1;\n    const progress =\n      options.resume && root ? this.progressStore.get(root, path, result.value.ref) : undefined;\n    this.stepIndex = Math.min(Math.max(progress?.stepIndex ?? 0, 0), maxIndex);\n\n    this.post({\n      type: 'walkLoaded',\n      walk: this.currentWalk,\n      stepIndex: this.stepIndex,\n      refDrifted: this.refDrifted,\n      anchorReport: this.anchorReport,\n      snippetPreviews: await this.readCurrentSnippetPreviews(),\n    });\n    if (!options.resume) {\n      await this.jumpToCurrentStep();\n    }\n  }"
     },
     {
       "title": "第 12 步:ref 漂移偵測——衍生快照的自知之明",
@@ -532,8 +532,8 @@
     {
       "title": "第 21 步:跨進 webview——一個沒有框架的渲染迴圈",
       "file": "ui/main.ts",
-      "startLine": 145,
-      "endLine": 209,
+      "startLine": 179,
+      "endLine": 243,
       "narration": "從這裡開始是 webview,**不能碰任何 vscode API**,只有 DOM 與 `postMessage`。整個 UI 沒有 React、沒有 Vue,渲染邏輯就是這個 `render()`:清空 `#app`,依 `current.screen` 呼叫對應的 render 函式,把回傳的 DOM 樹掛上去。\n\n`root.innerHTML = ''` 這種全樹重繪,在真正的應用裡通常是效能災難。這裡可行是因為面板同時只顯示一步,DOM 節點少。**用最笨的方法直到它真的變慢**,是 MVP 階段正確的取捨。\n\n但全樹重繪也帶來三個必須自己補的問題,程式碼裡對應三個模組層級的變數:\n\n- **`lastWalkingStepIndex`**——若進場動畫直接掛在容器上,連「展開一個術語」這種重繪都會整頁重播動畫。記住上次畫的步數,只有真的換步才播\n- **`menuFocusPath`**——重繪會銷毀舊 DOM 連同焦點,鍵盤操作者會被彈回文件最前面。記住剛互動過的那一列,重繪後把焦點還回去\n- **`pendingScrollRestore`**——還原捲動位置得等新畫面畫出來才能設定,用這個變數把意圖從訊息處理帶到 render 之後\n\n這三個變數就是「不用框架」的實際代價:框架幫你處理的 DOM 保存與焦點管理,現在得自己記帳。",
       "terms": [
         {
@@ -546,9 +546,9 @@
           "kind": "snippet",
           "label": "鍵盤事件直接在 webview 內監聽,不走 VS Code 指令系統",
           "file": "ui/main.ts",
-          "startLine": 453,
-          "endLine": 485,
-          "anchor": "window.addEventListener('keydown', (event: KeyboardEvent) => {\n  if (current.screen === 'fileList') {\n    if (event.key === 'Escape' && current.openMenuPath !== null) {\n      menuFocusPath = current.openMenuPath;\n      current = closeAttemptMenu(current);\n      render();\n    }\n    return;\n  }\n  if (current.screen === 'walking') {\n    // 任一修飾鍵按下時不攔截,交還給面板自身處理——Shift+方向鍵是逐字選取、\n    // Cmd/Alt+方向鍵是跳行首行尾與逐詞移動,全都是文字選取與游標移動操作,\n    // 逐一列舉按鍵組合會漏(walk-player capability「步驟導覽」MODIFIED\n    // requirement,design.md 決策 11)。\n    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;\n    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {\n      event.preventDefault();\n      onNextStep();\n    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {\n      event.preventDefault();\n      onPrevStep();\n    } else if (event.key === 'Escape') {\n      event.preventDefault();\n      onBackToList();\n    } else if (event.key === 'Home' || event.key === 'r' || event.key === 'R') {\n      // 主鍵是 Home,不是字母鍵——中文輸入法作用中時,字母鍵的 keydown 可能被\n      // 輸入法攔截去組字,事件到不了這裡(實測 R 在中文輸入法環境下完全無反應,\n      // 方向鍵/Escape 因為不是字母鍵而不受影響)。保留 r/R 給英文鍵盤環境當備用鍵。\n      event.preventDefault();\n      onRevealCurrentStep();\n    }\n  }\n});"
+          "startLine": 511,
+          "endLine": 545,
+          "anchor": "window.addEventListener('keydown', (event: KeyboardEvent) => {\n  if (current.screen === 'fileList') {\n    if (event.key === 'Escape' && current.openMenuPath !== null) {\n      menuFocusPath = current.openMenuPath;\n      current = closeAttemptMenu(current);\n      render();\n    } else {\n      onListArrowKey(event, current);\n    }\n    return;\n  }\n  if (current.screen === 'walking') {\n    // 任一修飾鍵按下時不攔截,交還給面板自身處理——Shift+方向鍵是逐字選取、\n    // Cmd/Alt+方向鍵是跳行首行尾與逐詞移動,全都是文字選取與游標移動操作,\n    // 逐一列舉按鍵組合會漏(walk-player capability「步驟導覽」MODIFIED\n    // requirement,design.md 決策 11)。\n    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;\n    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {\n      event.preventDefault();\n      onNextStep();\n    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {\n      event.preventDefault();\n      onPrevStep();\n    } else if (event.key === 'Escape') {\n      event.preventDefault();\n      onBackToList();\n    } else if (event.key === 'Home' || event.key === 'r' || event.key === 'R') {\n      // 主鍵是 Home,不是字母鍵——中文輸入法作用中時,字母鍵的 keydown 可能被\n      // 輸入法攔截去組字,事件到不了這裡(實測 R 在中文輸入法環境下完全無反應,\n      // 方向鍵/Escape 因為不是字母鍵而不受影響)。保留 r/R 給英文鍵盤環境當備用鍵。\n      event.preventDefault();\n      onRevealCurrentStep();\n    }\n  }\n});"
         },
         {
           "kind": "pitfall",
@@ -556,7 +556,7 @@
           "reality": "不行。host 用「`currentWalk` 是否還在」判斷該不該回灌 `walkRestored`。若回列表時送 `webviewReady`,host 會以為 webview 只是重建了、仍在同一份導讀,立刻把讀者拉回去。所以 `backToList` 必須是獨立的一種訊息——它同時是「請給我列表」和「我離開這份導讀了」。"
         }
       ],
-      "anchor": "function render(): void {\n  const root = document.getElementById('app');\n  if (!root) return;\n  root.innerHTML = '';\n\n  if (current.screen === 'fileList') {\n    lastWalkingStepIndex = null;\n    root.appendChild(\n      renderFileList(\n        current.files,\n        { openMenuPath: current.openMenuPath, pendingClearPath: current.pendingClearPath },\n        {\n          onSelect: onSelectFile,\n          onToggleMenu: onToggleAttemptMenu,\n          onTriggerClear: onTriggerClearAttempt,\n          onResume: onResumeWalk,\n        },\n      ),\n    );\n    restoreFileListFocus(root, current);\n  } else if (current.screen === 'error') {\n    lastWalkingStepIndex = null;\n    root.appendChild(renderError(current.message, onBackToList));\n  } else if (current.screen === 'walking') {\n    const isStepTransition = lastWalkingStepIndex !== current.stepIndex;\n    lastWalkingStepIndex = current.stepIndex;\n    root.appendChild(\n      renderWalking(\n        current,\n        {\n          onNext: onNextStep,\n          onPrev: onPrevStep,\n          onToggleTerm: onToggleTerm,\n          onEnterQuiz: onEnterQuiz,\n          onOpenReference: onOpenReference,\n          onJumpToSnippet: onJumpToSnippet,\n          onBackToList: onBackToList,\n          onOpenStaleFile: onOpenStaleFile,\n          onCopyRegenerateHint: onCopyRegenerateHint,\n          onRevealCurrentStep: onRevealCurrentStep,\n          onAskAgent: onAskAgent,\n        },\n        stepJumpError,\n        isStepTransition,\n        snippetPreviews,\n        askAgentFeedback,\n        askAgentTarget,\n      ),\n    );\n  } else if (current.screen === 'quiz') {\n    lastWalkingStepIndex = null;\n    root.appendChild(renderQuiz(current, { onSelectAnswer, onSubmitQuiz, onCancelQuiz, onOpenReference }));\n  } else if (current.screen === 'quizResult') {\n    lastWalkingStepIndex = null;\n    root.appendChild(\n      renderQuizResult(current, {\n        onRetryQuiz: onRetryQuiz,\n        onRestartWalk: onRestartWalk,\n        onBackToList: onBackToList,\n        onOpenReference: onOpenReference,\n      }),\n    );\n  }\n  persistUiState();\n}"
+      "anchor": "function render(): void {\n  const root = document.getElementById('app');\n  if (!root) return;\n  // 任何訊息(例如列表更新、主題切換)都會重繪,焦點要跟著回到同一個項目\n  listItemFocus ??= listItemRefOf(document.activeElement);\n  root.innerHTML = '';\n\n  if (current.screen === 'fileList') {\n    lastWalkingStepIndex = null;\n    root.appendChild(\n      renderFileList(current.files, current, {\n        onSelect: onSelectFile,\n        onToggleMenu: onToggleAttemptMenu,\n        onTriggerClear: onTriggerClearAttempt,\n        onResume: onResumeWalk,\n        onToggleFolder: onToggleFolder,\n      }),\n    );\n    restoreFileListFocus(root, current);\n  } else if (current.screen === 'error') {\n    lastWalkingStepIndex = null;\n    root.appendChild(renderError(current.message, onBackToList));\n  } else if (current.screen === 'walking') {\n    const isStepTransition = lastWalkingStepIndex !== current.stepIndex;\n    lastWalkingStepIndex = current.stepIndex;\n    root.appendChild(\n      renderWalking(\n        current,\n        {\n          onNext: onNextStep,\n          onPrev: onPrevStep,\n          onToggleTerm: onToggleTerm,\n          onEnterQuiz: onEnterQuiz,\n          onOpenReference: onOpenReference,\n          onJumpToSnippet: onJumpToSnippet,\n          onBackToList: onBackToList,\n          onOpenStaleFile: onOpenStaleFile,\n          onCopyRegenerateHint: onCopyRegenerateHint,\n          onRevealCurrentStep: onRevealCurrentStep,\n          onAskAgent: onAskAgent,\n        },\n        stepJumpError,\n        isStepTransition,\n        snippetPreviews,\n        askAgentFeedback,\n        askAgentTarget,\n      ),\n    );\n  } else if (current.screen === 'quiz') {\n    lastWalkingStepIndex = null;\n    root.appendChild(renderQuiz(current, { onSelectAnswer, onSubmitQuiz, onCancelQuiz, onOpenReference }));\n  } else if (current.screen === 'quizResult') {\n    lastWalkingStepIndex = null;\n    root.appendChild(\n      renderQuizResult(current, {\n        onRetryQuiz: onRetryQuiz,\n        onRestartWalk: onRestartWalk,\n        onBackToList: onBackToList,\n        onOpenReference: onOpenReference,\n      }),\n    );\n  }\n  listItemFocus = null;\n  persistUiState();\n}"
     },
     {
       "title": "第 22 步:markdown 渲染——只取 token,不取 HTML",
@@ -593,8 +593,8 @@
     {
       "title": "第 23 步:導覽邏輯是一組不碰 DOM 的純函式",
       "file": "ui/state.ts",
-      "startLine": 87,
-      "endLine": 157,
+      "startLine": 110,
+      "endLine": 180,
       "narration": "`nextStep`、`prevStep`、`toggleTerm`、`enterQuiz`、`submitQuiz`——全部是「舊 state 進、新 state 出」的純函式,一行 DOM 都不碰。所以 `ui/state.test.ts` 有 26 個測試在 node 環境下跑,不需要瀏覽器、不需要 VS Code。\n\n注意每個函式都回傳 `{ ...state, 改動 }` 而非就地修改。搭配全樹重繪,心智模型變得極簡單:**畫面 = f(當前 state)**,沒有中間態。\n\n邊界也都在這裡處理,不在 UI:`nextStep` 用 `Math.min` 夾住上界、`prevStep` 用 `Math.max` 夾住下界。UI 不必知道「現在能不能按下一步」,按了就是了,狀態機自己不會越界。\n\n`cancelQuiz()` 是個有意思的小地方:從 quiz 退回走讀時,**回到最後一步而不是第一步**——讀者是走完才進 quiz 的,退出當然該回到他離開的地方。這種細節寫不進型別,只能靠有人想過。",
       "terms": [
         {
@@ -607,8 +607,8 @@
           "kind": "snippet",
           "label": "applyPersistedUiState:面板重建後,把 webview 自己記的細節接回來",
           "file": "ui/state.ts",
-          "startLine": 200,
-          "endLine": 228,
+          "startLine": 223,
+          "endLine": 251,
           "anchor": "export function applyPersistedUiState(\n  walk: CodewalkFile,\n  hostStepIndex: number,\n  refDrifted: boolean,\n  anchorReport: AnchorReport,\n  persisted: PersistedUiState | null,\n): WalkingState | QuizState | QuizResult {\n  const base = createWalkingState(walk, refDrifted, anchorReport);\n  if (!persisted || persisted.ref !== walk.ref) {\n    return { ...base, stepIndex: hostStepIndex };\n  }\n\n  const maxIndex = walk.steps.length - 1;\n  const walking: WalkingState = {\n    ...base,\n    stepIndex: Math.min(Math.max(persisted.stepIndex, 0), maxIndex),\n    expandedTerms: new Set(persisted.expandedTerms),\n  };\n  if (persisted.screen === 'walking') {\n    return walking;\n  }\n\n  const quiz = enterQuiz(walking);\n  const restoredQuiz: QuizState = {\n    ...quiz,\n    answers: walk.quiz.map((_, i) => persisted.answers[i] ?? null),\n  };\n  return persisted.screen === 'quiz' ? restoredQuiz : submitQuiz(restoredQuiz);\n}"
         },
         {
@@ -653,8 +653,8 @@
     {
       "title": "第 25 步:面板不再只能單向送——askAgent 訊息的形狀",
       "file": "shared/protocol.ts",
-      "startLine": 99,
-      "endLine": 126,
+      "startLine": 101,
+      "endLine": 128,
       "narration": "到這裡為止,面板做的每一件事都是**單向**的:把讀者送到程式碼、把讀者的答案收進去,但沒有一個動作是「把讀者手上的問題交給 AI」。`add-ask-agent-from-panel` 這個 change 補上這一半。\n\n新增的 webview → host 訊息只有一種形狀:\n\n`{ type: 'askAgent', destination: 'target' | 'clipboard', selection?: string }`\n\n`destination` 決定送到哪——`'target'` 是讀者在編輯器設定裡選的送出目標(內建 Chat、終端機或某個命令,後來的 `ask-agent-targets` change 加上的),webview 不知道也不需要知道它實際是哪一個;host 另外用 `askAgentTarget` 訊息告訴 webview 目標名稱,只拿來組按鈕文字,`selection` 省略代表「問整步」。這裡刻意**不**拆成 `askAgentToChat` / `askAgentToClipboard` 兩則訊息——兩者的 payload 完全相同,拆開只會讓 `parseWebviewToHostMessage()` 多出兩個逐字重複的分支。意圖本來就是同一個(把這一步交出去),差別只在送到哪。\n\n回頭送的 `askAgentResult` 訊息更值得注意:它是 host 端**動作完成後**才送出的事實回報,不是 webview 按下按鈕當下的樂觀顯示。`outcome` 把「已送達」(`delivered`)和「送不到、已改寫剪貼簿」(`fallback`,附 `reason`)分成兩個值,`failed` 則是連剪貼簿都失敗。下一步會看到為什麼這個差別很重要。",
       "terms": [],
       "items": [
@@ -662,16 +662,16 @@
           "kind": "snippet",
           "label": "askAgentResult:host 動作完成才送出,不是意圖的鏡射",
           "file": "shared/protocol.ts",
-          "startLine": 199,
-          "endLine": 207,
+          "startLine": 201,
+          "endLine": 209,
           "anchor": "  /**\n   * 對 `askAgent` 的結果回報。**送出目標失敗而退回剪貼簿時,webview 不能\n   * 樂觀地顯示「已送出」**——那是靜默且誤導的失敗(design.md 決策 6),\n   * 所以這則訊息一律等 host 端動作完成才送出,不是意圖的鏡射。\n   *\n   * `reason` 只在 `fallback` 時帶;`name` 只在 `commandOpened`、`commandNotFound`、\n   * `commandFailed` 且 host 知道命令名稱時帶,是外部文字,webview 原樣顯示不翻譯。\n   */\n  | { type: 'askAgentResult'; outcome: AskAgentOutcome; reason?: AskAgentFallbackReason; name?: string }"
         },
         {
           "kind": "snippet",
           "label": "askAgent:單一訊息帶 destination,不拆兩則",
           "file": "shared/protocol.ts",
-          "startLine": 241,
-          "endLine": 245,
+          "startLine": 243,
+          "endLine": 247,
           "anchor": "  /**\n   * 把目前步驟(可選地帶框選文字)交給 AI 助手。`selection` 省略代表問整步,\n   * 不另立布林欄位——意圖本來就是同一個,差別只在送到哪(design.md 決策 7)。\n   */\n  | { type: 'askAgent'; destination: AskAgentDestination; selection?: string }"
         }
       ],
@@ -695,8 +695,8 @@
     {
       "title": "第 27 步:送進 Chat 還是複製到剪貼簿——失敗不能靜默",
       "file": "src/viewProvider.ts",
-      "startLine": 284,
-      "endLine": 334,
+      "startLine": 290,
+      "endLine": 340,
       "narration": "`handleAskAgent()` 只組提問,再把真正的編輯器操作(寫剪貼簿、開 Chat、取終端機、執行命令)包成一個物件交給 `askAgentTarget.ts` 的 `deliverAskAgent()` 分派——分派規則因此不必碰 `vscode`,能在 Vitest 裡測。`destination: 'clipboard'` 的路徑很直接——寫剪貼簿、回報結果。送進內建 Chat 的路徑則藏著兩個值得記住的設計。\n\n**先看失敗處理**:程式碼**不**預先呼叫 `vscode.commands.getCommands(true)` 去確認 `workbench.action.chat.open` 存不存在——那個 API 一次要撈回數千筆命令 ID,為一顆按鈕的判斷不划算,而且它只答得出「存不存在」,答不出「執行失敗」。改用 try/catch:成功就回報 `outcome: 'delivered'`,失敗(命令不存在、或 Cursor 較舊版本沒有這個命令)就退回剪貼簿,回報 `outcome: 'fallback'`、`reason: 'chatUnavailable'`——**不能讓 webview 樂觀地顯示「已送出」**,那是靜默且誤導的失敗:讀者按了按鈕、chat 什麼都沒發生,卻以為問題已經送出去了。\n\n**再看 `chatWarmedUp` 那段**:手動驗證時發現一個時序問題——這個 VS Code session 第一次開啟 Chat 面板時,`workbench.action.chat.open` 的 Promise 常在 Chat 自己的 webview 真正掛載完成前就 resolve,`query` 因此沒被套用,讀者要點兩次才生效。修法是只在 provider 生命週期的第一次呼叫額外等待 400ms 後補送一次——這是時序上的務實補救,不是根治,因為 VS Code 沒有 API 能讓 extension 得知「Chat webview 真的準備好接收輸入」。\n\n`isPartialQuery: true` 只填入不自動送出,是因為 Cursor 本來就不自動送(即使支援這個命令的版本也只填入)——設 `true` 讓兩個編輯器行為一致,不必為此分歧寫兩套說明。",
       "terms": [
         {
@@ -716,8 +716,8 @@
     {
       "title": "第 28 步:框選文字時浮出的按鈕——位置怎麼算、顯隱有一個坑",
       "file": "ui/main.ts",
-      "startLine": 579,
-      "endLine": 609,
+      "startLine": 639,
+      "endLine": 669,
       "narration": "面板有兩個問 AI 的入口:一個常駐在每個步驟的動作列(緊鄰「回到本步位置」按鈕),一個是框選文字時就近浮出的按鈕——**兩者是同一組動作的加強版位置,不是獨立功能**,共用同一個 `onAskAgent()`。\n\n浮出入口的定位策略只算垂直、不算水平:貼齊 `#app` 容器**左緣**,只跟著選取結尾的 `bottom` 往下移。面板大約只有 300px 寬,兩顆按鈕橫排已經接近極限——如果水平也追隨游標,靠右選取時必然溢出,得再寫一套 clamp 邏輯。貼齊左緣把水平位置變成常數,換來的代價是滑鼠可能要多移動一點,但那正是常駐入口存在的意義:大部分情況讀者根本不需要浮出層。\n\n`ensureAskAgentPopup()` 裡藏著一個值得記住的坑:顯隱**不能**用 `hidden` 屬性,得用行內 `style.display`。原因是 `hidden` 靠瀏覽器內建的 `[hidden] { display: none }` 生效,但 `theme.css` 對 `.codewalk-ask-agent-popup` 這個 class 自己也設了 `display`——同優先度下,作者樣式表永遠贏過瀏覽器內建樣式,會讓 `hidden` 完全失效(浮出後永遠消不掉,手動驗證時實測正是這個症狀)。行內樣式的優先度贏過任何 class 規則,徹底避開這個衝突。**任何時候一個元素同時被 CSS class 設定 `display` 又想用 `hidden` 屬性切換顯隱,都會踩到同一個問題。**",
       "terms": [],
       "items": [
@@ -730,8 +730,8 @@
           "kind": "snippet",
           "label": "ensureAskAgentPopup / hideAskAgentPopup:掛在 body 而非 #app 內",
           "file": "ui/main.ts",
-          "startLine": 525,
-          "endLine": 577,
+          "startLine": 585,
+          "endLine": 637,
           "anchor": "function ensureAskAgentPopup(): HTMLElement {\n  if (askAgentPopup) return askAgentPopup;\n  const popup = el('div', 'codewalk-ask-agent-popup');\n  // 用行內 style.display 控制顯隱,不用 hidden 屬性——hidden 是靠瀏覽器內建的\n  // `[hidden] { display: none }` 生效,但 theme.css 對這個 class 自己也設了\n  // display,同優先度下作者樣式表永遠贏過瀏覽器內建樣式,會讓 hidden 屬性\n  // 完全失效(浮出後永遠消不掉)。行內樣式的優先度贏過任何 class 規則,\n  // 徹底避開這個衝突。\n  popup.style.display = 'none';\n\n  const targetButton = el('button');\n  targetButton.type = 'button';\n  askAgentPopupTargetIcon = el('span');\n  askAgentPopupTargetLabel = el('span');\n  targetButton.appendChild(askAgentPopupTargetIcon);\n  targetButton.appendChild(askAgentPopupTargetLabel);\n  targetButton.addEventListener('click', () => {\n    onAskAgent('target');\n    hideAskAgentPopup();\n  });\n  popup.appendChild(targetButton);\n\n  const copyButton = el('button');\n  copyButton.type = 'button';\n  copyButton.appendChild(icon('copy'));\n  copyButton.appendChild(el('span', undefined, t('askAgent.copyPrompt')));\n  copyButton.addEventListener('click', () => {\n    onAskAgent('clipboard');\n    hideAskAgentPopup();\n  });\n  popup.appendChild(copyButton);\n\n  document.body.appendChild(popup);\n  askAgentPopup = popup;\n  updateAskAgentPopupLabel();\n  return popup;\n}\n\n/**\n * 浮出入口只建一次、不隨 render() 重建,送出目標變了要自己補上新文字,\n * 否則會和常駐入口的按鈕文字不一致。\n */\nfunction updateAskAgentPopupLabel(): void {\n  if (!askAgentPopupTargetIcon || !askAgentPopupTargetLabel) return;\n  askAgentPopupTargetIcon.replaceWith(\n    (askAgentPopupTargetIcon = icon(askAgentTargetIcon(askAgentTarget.kind))),\n  );\n  askAgentPopupTargetLabel.textContent = askAgentTargetLabel(askAgentTarget);\n}\n\nfunction hideAskAgentPopup(): void {\n  if (askAgentPopup) askAgentPopup.style.display = 'none';\n}"
         },
         {
@@ -767,8 +767,8 @@
     {
       "title": "第 30 步:URI 抵達時面板可能還沒蓋出來——以及一個關於啟動時機的真實 bug",
       "file": "src/viewProvider.ts",
-      "startLine": 120,
-      "endLine": 152,
+      "startLine": 123,
+      "endLine": 155,
       "narration": "`openWalkFromUri()` 是 URI 抵達後真正做事的地方,而它要處理一個第 11 步已經出現過的老問題的變體:**面板這個 session 可能還沒被建立過**。\n\n路徑處理上,`relativePath` 是外部程序(agent)傳進來的字串,**不是** `.codewalk.json` 內部欄位,所以不能比照內部資料信任——一律經 `resolveInWorkspace()` 解析並擋 `..` 逸出,這是第 1 步提過的既有函式,重用它而非重寫一套素樸的 `join()`,順便繼承了它既有的路徑逸出防護。\n\n錯誤處理上,沒有 workspace 或路徑逸出時,改用 `loadError`(跟導讀格式錯誤共用的全螢幕錯誤畫面)取代 `vscode.window.showErrorMessage`——後者是容易被忽略的 toast。**不論走哪個分支,面板都要被帶到前景**,讀者才看得到到底發生了什麼,而不是留在原本在看的地方猜「剛剛那個 URI 是不是壞了」。\n\n面板還沒建立過時,開啟請求存進 `pendingOpenRequest`,等第 11 步看過的 `webviewReady` 分支送達再消費——這條路跟既有的「接續上次進度」搶同一個時機點,所以 URI 觸發的開啟**取代**而非疊加原本的接續行為,讀者不會被拉回上次瀏覽的內容。\n\n**但這裡藏著這次變更裡最貴的一個 bug**,值得完整記一次,因為它教訓的不是這段程式碼,是 `package.json`:手動驗證時,第一次觸發 URI,面板完全沒反應,連錯誤訊息都沒有——但「先手動點開 CodeWalk 面板、再觸發 URI」就完全正常。第 2 步已經先講過答案:VS Code 只能從 `contributes` 推斷隱含的啟動事件,`registerUriHandler` 是動態呼叫,推斷不到,`activationEvents` 沒有明確加 `\"onUri\"` 的話,extension 這個 session 沒被別的途徑啟動過時,第一次的 URI 就無處可去。真正花時間的不是想出這個答案,是找到它之前繞的路——F5 搭配 `launch.json` 一直開出沒有 workspace 的空白視窗、`vscode-custom-css` 這類第三方工具讓 CLI 引數被吃掉。診斷方向一開始完全錯了,懷疑到側邊欄的 focus 邏輯,寫了三版修法都無效,直到找到真正的根因,那三版才被還原成最簡單的單次 `.focus()` 呼叫。",
       "terms": [],
       "items": [
@@ -825,7 +825,7 @@
       "file": "src/currentStepSnapshot.ts",
       "startLine": 26,
       "endLine": 61,
-      "narration": "`codewalk_current_step` 的回傳形狀刻意設計成**沒有作用中導讀是合法狀態,不是錯誤**——`{ active: false }`,呼叫端不必用 try/catch 處理「讀者現在沒在看導讀」這種完全正常的情況。\n\n`buildCurrentStepSnapshot()` 沒有自己的業務邏輯,行號一律走既有 `effectiveLineRange()`,路徑一律走既有 `toWorkspaceRelativePath()`(第 1 步就出現過的那個函式)——這是它第三次被用到:面板顯示、`askAgentPrompt.ts`、現在加上 MCP。錨定狀態原封不動回報 `anchorStatus: input.stepStatus.kind`,失準的步驟如實標成 `'stale'`,不隱藏——跟第 26 步 prompt 裡的 stale 警語是同一個精神:寧可讓 agent 知道這裡不可靠,也不要讓它拿著過期資訊給出一個自信的錯答案。\n\n`buildAgentWalkList()` 是同一個模式的第二個例子:包一層 `listWalkFiles()`,只挑 agent 用得到的 `path`(換算成相對路徑)跟 `title`,不重新掃描 `.codewalk/`。\n\n這兩個函式合起來示範了這份導讀反覆出現的一個姿態:**新功能盡量重用既有的單一真相來源,而不是為了新入口另開一份平行的計算邏輯。** MCP、面板顯示、`askAgent` prompt——三個完全不同的使用情境,共用同一套行號換算、同一套路徑換算、同一份錨定狀態。\n\n到這裡,面板從「讀者自己讀」變成「agent 與讀者共享同一份閱讀進度」的雙向關係——這正是這份導讀最開頭第 1 步提到的兩件事之外,值得記住的第三件事。不過還差最後一塊:agent 交出導讀之前,怎麼確定它是對的?接下來四步看這件事。",
+      "narration": "`codewalk_current_step` 的回傳形狀刻意設計成**沒有作用中導讀是合法狀態,不是錯誤**——`{ active: false }`,呼叫端不必用 try/catch 處理「讀者現在沒在看導讀」這種完全正常的情況。\n\n`buildCurrentStepSnapshot()` 沒有自己的業務邏輯,行號一律走既有 `effectiveLineRange()`,路徑一律走既有 `toWorkspaceRelativePath()`(第 1 步就出現過的那個函式)——這是它第三次被用到:面板顯示、`askAgentPrompt.ts`、現在加上 MCP。錨定狀態原封不動回報 `anchorStatus: input.stepStatus.kind`,失準的步驟如實標成 `'stale'`,不隱藏——跟第 26 步 prompt 裡的 stale 警語是同一個精神:寧可讓 agent 知道這裡不可靠,也不要讓它拿著過期資訊給出一個自信的錯答案。\n\n`buildAgentWalkList()` 是同一個模式的第二個例子:包一層 `listWalkFiles()`,只挑 agent 用得到的 `path`(換算成相對路徑)跟 `title`,不另外寫一套掃描。\n\n這兩個函式合起來示範了這份導讀反覆出現的一個姿態:**新功能盡量重用既有的單一真相來源,而不是為了新入口另開一份平行的計算邏輯。** MCP、面板顯示、`askAgent` prompt——三個完全不同的使用情境,共用同一套行號換算、同一套路徑換算、同一份錨定狀態。\n\n到這裡,面板從「讀者自己讀」變成「agent 與讀者共享同一份閱讀進度」的雙向關係——這正是這份導讀最開頭第 1 步提到的兩件事之外,值得記住的第三件事。不過還差最後一塊:agent 交出導讀之前,怎麼確定它是對的?接下來四步看這件事。",
       "terms": [],
       "items": [
         {
@@ -842,7 +842,7 @@
           "file": "src/agentWalkList.ts",
           "startLine": 18,
           "endLine": 28,
-          "anchor": "export function buildAgentWalkList(\n  files: WalkFileSummary[],\n  workspaceRoot: string | undefined,\n): AgentWalkListResult {\n  return {\n    walks: files.map((file) => ({\n      path: toWorkspaceRelativePath(workspaceRoot, file.path),\n      title: file.title,\n    })),\n  };\n}"
+          "anchor": "export function buildAgentWalkList(\n  files: Pick<WalkFileSummary, 'path' | 'title'>[],\n  workspaceRoot: string | undefined,\n): AgentWalkListResult {\n  return {\n    walks: files.map((file) => ({\n      path: toWorkspaceRelativePath(workspaceRoot, file.path),\n      title: file.title,\n    })),\n  };\n}"
         }
       ],
       "anchor": "/**\n * 組出 `codewalk_current_step` 的回傳內容。\n *\n * @param walk - 目前作用中的導讀;沒有作用中導讀時為 `undefined`\n * @param walkPath - 導讀檔的絕對路徑;與 `walk` 同時存在或同時缺席\n * @param stepStatus - 目前步驟的錨驗證結果,決定行號換算與回報的狀態\n *\n * @remarks\n * 行號一律走既有 `effectiveLineRange()`,路徑一律走既有 `toWorkspaceRelativePath()`\n * ——與面板顯示、`askAgentPrompt.ts` 用同一套邏輯,不重算(design.md 決策 5)。\n * 失準的步驟如實回報 `anchorStatus: 'stale'`,不隱藏(ask-agent capability\n * 「失準的步驟必須在提問中標明」的同一個精神,套用到查詢介面)。\n */\nexport function buildCurrentStepSnapshot(input: {\n  walk: CodewalkFile | undefined;\n  walkPath: string | undefined;\n  workspaceRoot: string | undefined;\n  stepIndex: number;\n  stepStatus: AnchorStatus;\n}): CurrentStepSnapshot {\n  if (!input.walk || !input.walkPath) return { active: false };\n  const step = input.walk.steps[input.stepIndex];\n  const { startLine, endLine } = effectiveLineRange(step, input.stepStatus);\n\n  return {\n    active: true,\n    walkPath: toWorkspaceRelativePath(input.workspaceRoot, input.walkPath),\n    walkTitle: input.walk.title,\n    stepIndex: input.stepIndex,\n    stepTitle: step.title,\n    file: step.file,\n    startLine,\n    endLine,\n    anchorStatus: input.stepStatus.kind,\n  };\n}"
@@ -930,8 +930,8 @@
     {
       "title": "第 36 步:另外兩個入口——Problems 面板與 MCP 工具",
       "file": "src/selfCheckCommand.ts",
-      "startLine": 82,
-      "endLine": 108,
+      "startLine": 87,
+      "endLine": 113,
       "narration": "編輯器指令「CodeWalk: 自檢導讀」決定**檢查哪一份**的順序是:目前編輯器開著的 `.codewalk.json` → 面板正在播放的導讀 → 都沒有就跳 QuickPick 讓讀者選。判定本身一行都沒寫,直接交給 `checkWalk()`。\n\n結果放進 **Problems 面板**,`Finding.severity` 一對一轉成 `DiagnosticSeverity`,不重新判斷一次。有一個刻意接受的限制:目前沒有能回報位置的 JSON parser,所以所有診斷都掛在導讀檔第 1 行,靠訊息裡的 `steps[3]` 這類路徑讓人找到是哪一段。精確定位列在 `docs/future-work.md`,屬於後續工作,不是遺漏。\n\n第三個入口是第 31 步那個 MCP server 新增的 `codewalk_check_walk` 工具(見下方 snippet):路徑先經過 `resolveInWorkspace()` 擋掉逸出 workspace 的路徑,再呼叫同一個 `checkWalk()`。回傳形狀刻意跟 CLI 的 `--json` 一樣,而 `SelfCheckError` 轉成 `toolError: true`——還是同一套「工具錯誤 vs. 導讀問題」的區分。\n\n到這裡,agent 跟面板之間的關係完整了:**產完自檢 → 用 URI 開面板 → 用 MCP 查讀者讀到哪 → 讀者框選文字反問回來**。整份導讀從一份 JSON 合約出發,最後落在讀者與 agent 共用同一份閱讀脈絡。走完了,按下方按鈕進 quiz 驗收一下。",
       "terms": [],
       "items": [

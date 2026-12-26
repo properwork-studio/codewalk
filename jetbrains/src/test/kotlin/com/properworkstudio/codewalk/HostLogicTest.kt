@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -69,6 +70,49 @@ class WalkLoaderTest {
     @Test
     fun `returns an empty list when the walk directory is missing`(@TempDir root: Path) {
         assertEquals(emptyList<Any>(), listWalkFiles(root.toString()))
+    }
+
+    // 納入、排除與排序的規則由 tests/conformance/walk-discovery 鎖住;以下只測依賴作業系統的行為。
+
+    @Test
+    fun `does not follow directory symlinks, so a loop back to the root terminates`(@TempDir root: Path) {
+        val dir = Files.createDirectories(root.resolve(".codewalk"))
+        val docs = Files.createDirectories(root.resolve("docs"))
+        Files.writeString(dir.resolve("a.codewalk.json"), VALID_WALK)
+        Files.createSymbolicLink(docs.resolve("loop"), root)
+        Files.createSymbolicLink(docs.resolve("loop.codewalk.json"), root)
+        assertEquals(listOf(dir.resolve("a.codewalk.json").toString()), findCodewalkFiles(root.toString()))
+    }
+
+    @Test
+    fun `enters the root walk directory even when it is itself a symlink`(@TempDir root: Path, @TempDir elsewhere: Path) {
+        val sub = Files.createDirectories(elsewhere.resolve("sub"))
+        Files.writeString(sub.resolve("a.codewalk.json"), VALID_WALK)
+        Files.createSymbolicLink(root.resolve(".codewalk"), elsewhere)
+        assertEquals(listOf(root.resolve(".codewalk/sub/a.codewalk.json").toString()), findCodewalkFiles(root.toString()))
+    }
+
+    @Test
+    fun `lists symlinks that point to files`(@TempDir root: Path, @TempDir elsewhere: Path) {
+        val real = Files.writeString(elsewhere.resolve("real.json"), VALID_WALK)
+        Files.createSymbolicLink(root.resolve("linked.codewalk.json"), real)
+        assertEquals(listOf(root.resolve("linked.codewalk.json").toString()), findCodewalkFiles(root.toString()))
+    }
+
+    @Test
+    fun `skips an unreadable directory and lists an unreadable file by name`(@TempDir root: Path) {
+        val locked = Files.createDirectories(root.resolve("locked"))
+        Files.writeString(locked.resolve("x.codewalk.json"), VALID_WALK)
+        Files.writeString(root.resolve("a.codewalk.json"), VALID_WALK)
+        val unreadable = Files.writeString(root.resolve("b.codewalk.json"), VALID_WALK)
+        // Windows 沒有 POSIX 權限,root 則不受權限限制,兩者都做不出「讀不到」的情境
+        assumeTrue(locked.toFile().setReadable(false) && !Files.isReadable(locked))
+        assumeTrue(unreadable.toFile().setReadable(false) && !Files.isReadable(unreadable))
+        try {
+            assertEquals(listOf("導讀 A", "b.codewalk.json"), listWalkFiles(root.toString()).map { it.title })
+        } finally {
+            locked.toFile().setReadable(true)
+        }
     }
 
     @Test

@@ -1,0 +1,8 @@
+{
+  "files": [
+    ".codewalk/a.codewalk.json",
+    "dist/b.codewalk.json",
+    "dist/pkg/.codewalk/c.codewalk.json",
+    "packages/foo/dist/d.codewalk.json"
+  ]
+}

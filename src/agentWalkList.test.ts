@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { WalkFileSummary } from '../shared/protocol';
 import { buildAgentWalkList } from './agentWalkList';
 
 describe('buildAgentWalkList', () => {
   it('挑出 path 與 title,路徑換算成 workspace 相對路徑', () => {
-    const files: WalkFileSummary[] = [
+    const files = [
       { path: '/repo/.codewalk/a.codewalk.json', title: '導讀 A' },
       {
         path: '/repo/.codewalk/b.codewalk.json',

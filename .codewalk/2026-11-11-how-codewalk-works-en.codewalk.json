@@ -18,18 +18,18 @@
       "anchor": "/**\n * One stop on the walk. Selecting a step opens `file` in the editor and\n * highlights lines `startLine` through `endLine` (both 1-based and inclusive).\n */\nexport interface CodewalkStep {\n  /** Short field — inline markdown only. See {@link CodewalkStep.narration}. */\n  title: string;\n  /** Path relative to the workspace root, using forward slashes. */\n  file: string;\n  /** First line of the region, 1-based and inclusive. */\n  startLine: number;\n  /** Last line of the region, 1-based and inclusive; must be >= `startLine`. */\n  endLine: number;"
     },
     {
-      "title": "The extension finds every walk in `.codewalk/`",
+      "title": "The extension finds every walk in the workspace",
       "file": "src/walkLoader.ts",
-      "startLine": 71,
-      "endLine": 84,
-      "narration": "When the panel opens, the extension host scans `.codewalk/`, reads every file in parallel and validates each one.\n\nA broken file is **still listed** (falling back to its filename) instead of silently disappearing — so the reader can click in and see what's wrong.",
-      "anchor": "export async function listWalkFiles(\n  workspaceRoot: string,\n  getAttempt?: (filePath: string, ref: string) => AttemptSummary | undefined,\n  getProgress?: (filePath: string, ref: string) => WalkProgressSummary | undefined,\n): Promise<WalkFileSummary[]> {\n  const filePaths = await findCodewalkFiles(workspaceRoot);\n  // 並行讀取:Promise.all 保證回傳順序等同 filePaths,與檔案讀完的先後無關\n  return Promise.all(\n    filePaths.map(async (filePath) => {\n      const result = await loadCodewalkFile(filePath);\n      const summary: WalkFileSummary = {\n        path: filePath,\n        title: result.valid ? result.value.title : basename(filePath),\n      };"
+      "startLine": 128,
+      "endLine": 143,
+      "narration": "When the panel opens, the extension host scans the workspace (skipping dependency, build-output and dot directories), reads every file in parallel and validates each one.\n\nA broken file is **still listed** (falling back to its filename) instead of silently disappearing — so the reader can click in and see what's wrong.",
+      "anchor": "export async function listWalkFiles(\n  workspaceRoot: string,\n  getAttempt?: (filePath: string, ref: string) => AttemptSummary | undefined,\n  getProgress?: (filePath: string, ref: string) => WalkProgressSummary | undefined,\n): Promise<WalkFileSummary[]> {\n  const filePaths = await findCodewalkFiles(workspaceRoot);\n  // 並行讀取:Promise.all 保證回傳順序等同 filePaths,與檔案讀完的先後無關\n  return Promise.all(\n    filePaths.map(async (filePath) => {\n      // 掃描後才被刪除、或沒有讀取權限的檔案:比照格式錯誤以檔名列出,不拖垮整份列表\n      const result = await loadCodewalkFile(filePath).catch(() => null);\n      const summary: WalkFileSummary = {\n        path: filePath,\n        relativePath: toWorkspaceRelativePath(workspaceRoot, filePath),\n        title: result?.valid ? result.value.title : basename(filePath),\n      };"
     },
     {
       "title": "Host and panel only talk through messages",
       "file": "shared/protocol.ts",
-      "startLine": 159,
-      "endLine": 173,
+      "startLine": 161,
+      "endLine": 175,
       "narration": "The side panel is a sandboxed web page; it can't open files or touch the editor. So the two halves talk through typed messages defined in this one file.\n\nThe host is the source of truth: it decides which step you're on and sends `stepChanged`; the panel just renders.",
       "terms": [
         {

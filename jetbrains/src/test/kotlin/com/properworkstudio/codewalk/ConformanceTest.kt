@@ -186,7 +186,9 @@ class ConformanceTest {
                 } else {
                     val files = (input.getValue("files") as JsonArray).map {
                         val f = it.jsonObject
-                        WalkFileSummary(f.getValue("path").jsonPrimitive.content, f.getValue("title").jsonPrimitive.content)
+                        val path = f.getValue("path").jsonPrimitive.content
+                        // fixture 只描述 agent 用得到的欄位,relativePath 不影響結果
+                        WalkFileSummary(path, relativePath = path, title = f.getValue("title").jsonPrimitive.content)
                     }
                     buildAgentWalkList(files, workspaceRoot)
                 }
@@ -235,6 +237,25 @@ class ConformanceTest {
                 put("singleLine", toSingleLine(text))
             }
             assertJsonEquals(readJson(dir.resolve("expected.json")), actual, dir.fileName.toString())
+        }
+    }
+
+    @TestFactory
+    fun walkDiscovery(): List<DynamicTest> = caseDirs("walk-discovery").map { dir ->
+        DynamicTest.dynamicTest(dir.fileName.toString()) {
+            val files = (readJson(dir.resolve("input.json")).jsonObject.getValue("files") as JsonArray).map { it.jsonPrimitive.content }
+            val expected = (readJson(dir.resolve("expected.json")) as JsonArray).map { it.jsonPrimitive.content }
+            val workspace = Files.createTempDirectory("codewalk-discovery-")
+            try {
+                files.forEach { file ->
+                    val path = workspace.resolve(file)
+                    Files.createDirectories(path.parent)
+                    Files.writeString(path, "{}")
+                }
+                assertEquals(expected.map { workspace.resolve(it).toString() }, findCodewalkFiles(workspace.toString()))
+            } finally {
+                workspace.toFile().deleteRecursively()
+            }
         }
     }
 

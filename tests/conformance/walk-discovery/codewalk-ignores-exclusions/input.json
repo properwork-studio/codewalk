@@ -1,0 +1,8 @@
+{
+  "files": [
+    ".codewalk/build/pipeline.codewalk.json",
+    ".codewalk/.drafts/x.codewalk.json",
+    ".codewalk/a/node_modules/y.codewalk.json",
+    "packages/foo/.codewalk/dist/z.codewalk.json"
+  ]
+}

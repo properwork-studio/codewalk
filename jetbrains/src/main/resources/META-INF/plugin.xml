@@ -7,7 +7,7 @@
     <description><![CDATA[
     <p>
       <b>CodeWalk</b> is an interactive codebase walkthrough player. It reads walk files from your
-      repository (<code>.codewalk/*.codewalk.json</code>) and guides you through the code step by step,
+      repository (<code>*.codewalk.json</code>) and guides you through the code step by step,
       like a mentor sitting next to you.
     </p>
     <p>

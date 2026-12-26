@@ -30,6 +30,8 @@ Search for `CodeWalk` in the VS Code Extensions panel. After installing, a path 
 
 Create a `.codewalk/` folder at your repo root and add a `*.codewalk.json` file ([format below](#codewalkjson-format)).
 
+`.codewalk/` at the repo root is the recommended place, but not the only one: subfolders such as `.codewalk/onboarding/` work, and so do subprojects such as `packages/foo/.codewalk/`. The panel groups walks by folder. See [Where walks are found](#where-walks-are-found) for the exact rules.
+
 Don't want to write JSON by hand? [**Authoring walks**](docs/authoring-walks.md) has a prompt you can hand to any AI assistant — it covers three scopes: the whole codebase, the current git diff, or an area you name.
 
 > CodeWalk is a player only — **it does not generate walks for you**. Write the file however you like: by hand, with an AI, or with any tool — as long as it matches the format.
@@ -44,6 +46,8 @@ Click the path icon in the Activity Bar, or run the `CodeWalk: Open Walk` comman
 | `←` / `↑` | Previous step |
 | `Home` | Reveal this step's code location |
 | `Esc` | Back to walk list |
+
+In the walk list, with a folder or walk focused: `↑` / `↓` move between items, `→` / `←` expand and collapse folders, `Enter` opens a walk.
 
 Keyboard shortcuts only work while the CodeWalk panel has focus — click anywhere in the panel to focus it.
 
@@ -246,10 +250,21 @@ In `keybindings.json`:
 
 CodeWalk currently has no settings (`contributes.configuration` is empty) — colors follow your editor theme, and everything else is driven by the walk file itself.
 
+## Where walks are found
+
+CodeWalk lists every file ending in `.codewalk.json` in the workspace, except inside these folders:
+
+- `node_modules`, `dist`, `build`, `out`, `target`
+- folders whose name starts with `.` (such as `.git` or `.github`), other than `.codewalk`
+
+Nothing inside a `.codewalk/` folder is skipped, so `.codewalk/build/` is fine as a topic folder. Symbolic links to folders are not followed, except when the root `.codewalk` is itself a link.
+
+**Known limitation**: file paths in a walk are always relative to the folder you opened, not to the walk file. A walk written with only `packages/foo` open is listed when you open the whole monorepo, but its steps can't jump to their files.
+
 ## FAQ
 
 **The panel says "No walks found"**
-Make sure the workspace root has a `.codewalk/` directory, and that the files inside end in `.codewalk.json`.
+Make sure the workspace contains a file ending in `.codewalk.json`, and that it isn't in a skipped folder (see [Where walks are found](#where-walks-are-found)).
 
 **A "line numbers may have drifted" warning appears**
 The current HEAD differs from the walk's pinned `ref`. If the walk includes `anchor`, CodeWalk falls back to a more accurate step-by-step comparison instead, and this warning won't appear.

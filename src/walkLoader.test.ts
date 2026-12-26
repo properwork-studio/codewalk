@@ -1,8 +1,14 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { filterCodewalkFileNames, findCodewalkFiles, loadCodewalkFile, listWalkFiles } from './walkLoader';
+import { buildAgentWalkList } from './agentWalkList';
+import { parseOpenUri } from './uriHandler';
+import { findCodewalkFiles, loadCodewalkFile, listWalkFiles } from './walkLoader';
+import { resolveInWorkspace } from './workspacePath';
+
+/** Windows 沒有 POSIX 權限,root 則不受權限限制,兩者都做不出「讀不到」的情境。 */
+const cannotDenyAccess = process.platform === 'win32' || process.getuid?.() === 0;
 
 const dirsToClean: string[] = [];
 
@@ -48,13 +54,6 @@ function bigSampleJson(title: string) {
   });
 }
 
-describe('filterCodewalkFileNames', () => {
-  it('keeps only *.codewalk.json entries, sorted', () => {
-    const result = filterCodewalkFileNames(['b.codewalk.json', 'notes.txt', 'a.codewalk.json', 'assets']);
-    expect(result).toEqual(['a.codewalk.json', 'b.codewalk.json']);
-  });
-});
-
 describe('findCodewalkFiles', () => {
   it('returns an empty list when .codewalk/ does not exist', async () => {
     const workspaceRoot = await makeWorkspace();
@@ -71,6 +70,56 @@ describe('findCodewalkFiles', () => {
 
     const result = await findCodewalkFiles(workspaceRoot);
     expect(result).toEqual([join(codewalkDir, '2026-07-31-demo.codewalk.json')]);
+  });
+
+  // 納入、排除與排序的規則由 tests/conformance/walk-discovery 鎖住;這裡只測依賴作業系統的行為。
+
+  it('does not follow directory symlinks, so a loop back to the root terminates', async () => {
+    const workspaceRoot = await makeWorkspace();
+    await mkdir(join(workspaceRoot, '.codewalk'));
+    await mkdir(join(workspaceRoot, 'docs'));
+    await writeFile(join(workspaceRoot, '.codewalk', 'a.codewalk.json'), validSampleJson());
+    await symlink(workspaceRoot, join(workspaceRoot, 'docs', 'loop'));
+    await symlink(workspaceRoot, join(workspaceRoot, 'docs', 'loop.codewalk.json'));
+
+    expect(await findCodewalkFiles(workspaceRoot)).toEqual([
+      join(workspaceRoot, '.codewalk', 'a.codewalk.json'),
+    ]);
+  });
+
+  it('enters the root .codewalk even when it is itself a symlink', async () => {
+    const workspaceRoot = await makeWorkspace();
+    const elsewhere = await makeWorkspace();
+    await mkdir(join(elsewhere, 'sub'));
+    await writeFile(join(elsewhere, 'sub', 'a.codewalk.json'), validSampleJson());
+    await symlink(elsewhere, join(workspaceRoot, '.codewalk'));
+
+    expect(await findCodewalkFiles(workspaceRoot)).toEqual([
+      join(workspaceRoot, '.codewalk', 'sub', 'a.codewalk.json'),
+    ]);
+  });
+
+  it('lists symlinks that point to files', async () => {
+    const workspaceRoot = await makeWorkspace();
+    const elsewhere = await makeWorkspace();
+    await writeFile(join(elsewhere, 'real.json'), validSampleJson());
+    await symlink(join(elsewhere, 'real.json'), join(workspaceRoot, 'linked.codewalk.json'));
+
+    expect(await findCodewalkFiles(workspaceRoot)).toEqual([join(workspaceRoot, 'linked.codewalk.json')]);
+  });
+
+  it.skipIf(cannotDenyAccess)('skips an unreadable directory and keeps the rest', async () => {
+    const workspaceRoot = await makeWorkspace();
+    const locked = join(workspaceRoot, 'locked');
+    await mkdir(locked);
+    await writeFile(join(locked, 'x.codewalk.json'), validSampleJson());
+    await writeFile(join(workspaceRoot, 'a.codewalk.json'), validSampleJson());
+    await chmod(locked, 0o000);
+    try {
+      expect(await findCodewalkFiles(workspaceRoot)).toEqual([join(workspaceRoot, 'a.codewalk.json')]);
+    } finally {
+      await chmod(locked, 0o755);
+    }
   });
 });
 
@@ -116,9 +165,44 @@ describe('listWalkFiles', () => {
 
     const summaries = await listWalkFiles(workspaceRoot);
     expect(summaries).toEqual([
-      { path: join(codewalkDir, 'bad.codewalk.json'), title: 'bad.codewalk.json' },
-      { path: join(codewalkDir, 'good.codewalk.json'), title: '好的導讀' },
+      {
+        path: join(codewalkDir, 'bad.codewalk.json'),
+        relativePath: '.codewalk/bad.codewalk.json',
+        title: 'bad.codewalk.json',
+      },
+      {
+        path: join(codewalkDir, 'good.codewalk.json'),
+        relativePath: '.codewalk/good.codewalk.json',
+        title: '好的導讀',
+      },
     ]);
+  });
+
+  it.skipIf(cannotDenyAccess)('lists an unreadable file by name without failing the others', async () => {
+    const workspaceRoot = await makeWorkspace();
+    await writeFile(join(workspaceRoot, 'a.codewalk.json'), validSampleJson('甲導讀'));
+    await writeFile(join(workspaceRoot, 'b.codewalk.json'), validSampleJson('乙導讀'));
+    await writeFile(join(workspaceRoot, 'c.codewalk.json'), validSampleJson('丙導讀'));
+    await chmod(join(workspaceRoot, 'b.codewalk.json'), 0o000);
+
+    const summaries = await listWalkFiles(workspaceRoot);
+    expect(summaries.map((s) => s.title)).toEqual(['甲導讀', 'b.codewalk.json', '丙導讀']);
+  });
+
+  it('gives agents paths that the open URI can resolve back to the same file', async () => {
+    const workspaceRoot = await makeWorkspace();
+    const files = ['.codewalk/onboarding/a.codewalk.json', 'packages/foo/.codewalk/b.codewalk.json'];
+    for (const file of files) {
+      await mkdir(dirname(join(workspaceRoot, file)), { recursive: true });
+      await writeFile(join(workspaceRoot, file), validSampleJson());
+    }
+
+    const { walks } = buildAgentWalkList(await listWalkFiles(workspaceRoot), workspaceRoot);
+    expect(walks.map((w) => w.path)).toEqual(files);
+    for (const { path } of walks) {
+      const request = parseOpenUri({ path: '/open', query: `walk=${encodeURIComponent(path)}` });
+      expect(request && resolveInWorkspace(workspaceRoot, request.walk)).toBe(join(workspaceRoot, path));
+    }
   });
 
   it('keeps file-name order even when the first file takes longest to read', async () => {

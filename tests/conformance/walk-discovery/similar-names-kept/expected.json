@@ -1,0 +1,5 @@
+[
+  "Vendor/Build/b.codewalk.json",
+  "builders/a.codewalk.json",
+  "my-dist/c.codewalk.json"
+]

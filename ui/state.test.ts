@@ -17,6 +17,7 @@ import {
   setPendingClear,
   submitQuiz,
   toggleAttemptMenu,
+  toggleFolder,
   toggleTerm,
   type PersistedUiState,
 } from './state';
@@ -242,6 +243,31 @@ describe('applyPersistedUiState', () => {
     expect(result.screen).toBe('quizResult');
     expect(result.screen === 'quizResult' && result.score).toBe(3);
     expect(result.screen === 'quizResult' && result.passed).toBe(true);
+  });
+});
+
+describe('file list folder state', () => {
+  it('starts with every folder expanded', () => {
+    expect(createFileListState([]).collapsedFolders.size).toBe(0);
+  });
+
+  it('collapses and re-expands one folder without touching the others', () => {
+    const initial = createFileListState([], new Set(['other']));
+    const collapsed = toggleFolder(initial, 'onboarding');
+    expect([...collapsed.collapsedFolders].sort()).toEqual(['onboarding', 'other']);
+    expect([...toggleFolder(collapsed, 'onboarding').collapsedFolders]).toEqual(['other']);
+    expect([...initial.collapsedFolders]).toEqual(['other']);
+  });
+
+  it('carries collapsed folders over to a reloaded list', () => {
+    const collapsed = toggleFolder(createFileListState([]), 'onboarding');
+    expect(createFileListState([], collapsed.collapsedFolders).collapsedFolders.has('onboarding')).toBe(true);
+  });
+
+  it('closes an open menu and its pending confirmation when a folder is toggled', () => {
+    const pending = setPendingClear(toggleAttemptMenu(createFileListState([]), '/a'), '/a');
+    const reopened = toggleFolder(toggleFolder(pending, 'onboarding'), 'onboarding');
+    expect(reopened).toMatchObject({ openMenuPath: null, pendingClearPath: null });
   });
 });
 

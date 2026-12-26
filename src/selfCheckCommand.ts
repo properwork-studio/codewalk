@@ -12,6 +12,7 @@ import { checkWalk, SelfCheckError, type Finding, type WalkCheckResult } from '.
 import { determineSelfCheckTarget } from './selfCheckTarget';
 import type { WalkPlayerViewProvider } from './viewProvider';
 import { findCodewalkFiles } from './walkLoader';
+import { toWorkspaceRelativePath } from './workspacePath';
 
 function getWorkspaceRoot(): string | undefined {
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -66,7 +67,11 @@ async function pickWalkPath(workspaceRoot: string): Promise<string | undefined> 
     return undefined;
   }
   const picked = await vscode.window.showQuickPick(
-    paths.map((path) => ({ label: basename(path), description: path, path })),
+    paths.map((path) => ({
+      label: basename(path),
+      description: toWorkspaceRelativePath(workspaceRoot, path),
+      path,
+    })),
     { placeHolder: t('selfCheck.pickWalkPrompt') },
   );
   return picked?.path;

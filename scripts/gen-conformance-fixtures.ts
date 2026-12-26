@@ -920,6 +920,94 @@ function genTerminalText(): void {
   }
 }
 
+// ---------------------------------------------------------------- walk-discovery
+
+/**
+ * 導讀探索的納入、排除與排序(expand-walk-discovery design.md 決策 2、10)。
+ *
+ * 與其他類別不同,expected 由此處依 spec 手寫、不由實作算出。只存路徑描述,由兩邊的
+ * runner 在暫存目錄建檔:把實際的 `*.codewalk.json` 放進 repo,會出現在本 repo 自己的
+ * 導讀列表,`node_modules/`、`build/` 之類的案例也會被 `.gitignore` 擋掉。
+ */
+const walkDiscoveryCases: Record<string, { files: string[]; expected: string[] }> = {
+  'no-walks': { files: ['README.md', '.codewalk/notes.txt', 'src/walk.json'], expected: [] },
+  'root-first-level': {
+    files: ['.codewalk/b.codewalk.json', '.codewalk/a.codewalk.json', '.codewalk/README.md'],
+    expected: ['.codewalk/a.codewalk.json', '.codewalk/b.codewalk.json'],
+  },
+  'nested-in-codewalk': {
+    files: ['.codewalk/onboarding/backend/tour.codewalk.json', '.codewalk/intro.codewalk.json'],
+    expected: ['.codewalk/intro.codewalk.json', '.codewalk/onboarding/backend/tour.codewalk.json'],
+  },
+  'outside-codewalk': {
+    files: ['root.codewalk.json', 'docs/intro.codewalk.json', 'packages/foo/.codewalk/tour.codewalk.json'],
+    expected: ['docs/intro.codewalk.json', 'packages/foo/.codewalk/tour.codewalk.json', 'root.codewalk.json'],
+  },
+  ...Object.fromEntries(
+    ['node_modules', 'dist', 'build', 'out', 'target'].map((name) => [
+      `excluded-${name.replace('_', '-')}`,
+      {
+        files: [
+          '.codewalk/a.codewalk.json',
+          `${name}/b.codewalk.json`,
+          `${name}/pkg/.codewalk/c.codewalk.json`,
+          `packages/foo/${name}/d.codewalk.json`,
+        ],
+        expected: ['.codewalk/a.codewalk.json'],
+      },
+    ]),
+  ),
+  'excluded-dot-directories': {
+    files: [
+      '.codewalk/a.codewalk.json',
+      '.claude/worktrees/x/.codewalk/a.codewalk.json',
+      '.git/b.codewalk.json',
+      'packages/foo/.venv/c.codewalk.json',
+      '.codewalk-old/d.codewalk.json',
+    ],
+    expected: ['.codewalk/a.codewalk.json'],
+  },
+  'codewalk-ignores-exclusions': {
+    files: [
+      '.codewalk/build/pipeline.codewalk.json',
+      '.codewalk/.drafts/x.codewalk.json',
+      '.codewalk/a/node_modules/y.codewalk.json',
+      'packages/foo/.codewalk/dist/z.codewalk.json',
+    ],
+    expected: [
+      '.codewalk/.drafts/x.codewalk.json',
+      '.codewalk/a/node_modules/y.codewalk.json',
+      '.codewalk/build/pipeline.codewalk.json',
+      'packages/foo/.codewalk/dist/z.codewalk.json',
+    ],
+  },
+  'similar-names-kept': {
+    files: ['builders/a.codewalk.json', 'Vendor/Build/b.codewalk.json', 'my-dist/c.codewalk.json'],
+    expected: ['Vendor/Build/b.codewalk.json', 'builders/a.codewalk.json', 'my-dist/c.codewalk.json'],
+  },
+  'directory-with-walk-suffix': {
+    files: ['samples.codewalk.json/readme.md', 'samples.codewalk.json/inner.codewalk.json', 'z.codewalk.json'],
+    expected: ['samples.codewalk.json/inner.codewalk.json', 'z.codewalk.json'],
+  },
+  'suffix-must-match': {
+    files: ['a.codewalk.json.bak', 'b.CODEWALK.JSON', 'codewalk.json', 'c.codewalk.jsonc', '.codewalk.json'],
+    expected: ['.codewalk.json'],
+  },
+  // 整條相對路徑以 UTF-16 code unit 比較:`-` < `/` < 字母;代理對排在 U+FF06 之前
+  'sort-by-code-unit': {
+    files: ['a/z.codewalk.json', 'a-b/a.codewalk.json', 'B/a.codewalk.json', '＆.codewalk.json', '𠮷.codewalk.json', '導讀.codewalk.json'],
+    expected: ['B/a.codewalk.json', 'a-b/a.codewalk.json', 'a/z.codewalk.json', '導讀.codewalk.json', '𠮷.codewalk.json', '＆.codewalk.json'],
+  },
+};
+
+function genWalkDiscovery(): void {
+  for (const [name, { files, expected }] of Object.entries(walkDiscoveryCases)) {
+    const dir = join(ROOT, 'walk-discovery', name);
+    writeJson(join(dir, 'input.json'), { files });
+    writeJson(join(dir, 'expected.json'), expected);
+  }
+}
+
 async function main(): Promise<void> {
   rmSync(ROOT, { recursive: true, force: true });
   genSchema();
@@ -935,6 +1023,7 @@ async function main(): Promise<void> {
   genOpenUri();
   genWorkspacePath();
   genTerminalText();
+  genWalkDiscovery();
 }
 
 void main();

@@ -20,10 +20,12 @@ export interface WalkProgressSummary {
   stepIndex: number;
 }
 
-/** 導讀列表中的單一項目。host 掃描 `.codewalk/` 後彙整,不含步驟內容——列表畫面用不到。 */
+/** 導讀列表中的單一項目。host 掃描 workspace 後彙整,不含步驟內容——列表畫面用不到。 */
 export interface WalkFileSummary {
   /** 導讀檔的絕對路徑;webview 原樣回傳給 host 當作選取識別,不自行解讀。 */
   path: string;
+  /** workspace 相對路徑(一律正斜線),只供列表分組與顯示;選取仍以 `path` 為準。 */
+  relativePath: string;
   /** 導讀標題;檔案解析失敗時退回檔名,讓壞掉的檔案仍看得見、點得到(才能看到錯誤訊息)。 */
   title: string;
   /** 沒有作答紀錄、或紀錄的 ref 與現行導讀不符時省略。 */

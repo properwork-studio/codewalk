@@ -3,12 +3,13 @@
  * 函式並與 expected 比對。JetBrains 版的 `ConformanceTest.kt` 跑同一組 case,
  * 兩邊都綠才代表兩份 host 實作行為一致(add-jetbrains-player-core design.md 決策 9)。
  *
- * 改到 schema/錨驗證/snippet 預覽/ask-agent prompt/語言判定/自檢判定/探索檔路徑/MCP 工具回傳形狀/URI 解析/workspace 邊界、終端機文字清理的行為時,必須新增
+ * 改到 schema/錨驗證/snippet 預覽/ask-agent prompt/語言判定/自檢判定/探索檔路徑/MCP 工具回傳形狀/URI 解析/workspace 邊界、終端機文字清理、導讀探索的行為時,必須新增
  * 或更新 fixture(`scripts/gen-conformance-fixtures.ts`),不能只改這裡的斷言。
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resolveLocale, setLocale } from '../shared/i18n';
 import { detectLanguage } from '../shared/language';
@@ -23,6 +24,7 @@ import { checkWalk, type GitQueries } from '../src/selfCheck';
 import { parseOpenUri } from '../src/uriHandler';
 import { resolveInWorkspace } from '../src/workspacePath';
 import { readSnippetPreviews } from '../src/snippetPreview';
+import { findCodewalkFiles } from '../src/walkLoader';
 
 const ROOT = join(__dirname, 'conformance');
 
@@ -180,6 +182,24 @@ describe('conformance: terminal-text', () => {
     expect({ sanitized: sanitizeForTerminal(text), singleLine: toSingleLine(text) }).toEqual(
       readJson(join(dir, 'expected.json')),
     );
+  });
+});
+
+describe('conformance: walk-discovery', () => {
+  it.each(caseDirs('walk-discovery'))('%s', async (name) => {
+    const dir = join(ROOT, 'walk-discovery', name);
+    const { files }: { files: string[] } = readJson(join(dir, 'input.json'));
+    const workspace = mkdtempSync(join(tmpdir(), 'codewalk-discovery-'));
+    try {
+      for (const file of files) {
+        mkdirSync(dirname(join(workspace, file)), { recursive: true });
+        writeFileSync(join(workspace, file), '{}');
+      }
+      const expected: string[] = readJson(join(dir, 'expected.json'));
+      expect(await findCodewalkFiles(workspace)).toEqual(expected.map((file) => join(workspace, file)));
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
   });
 });
 

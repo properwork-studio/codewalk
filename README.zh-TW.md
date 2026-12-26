@@ -30,6 +30,8 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 
 在 repo 根目錄開一個 `.codewalk/` 資料夾，放進 `*.codewalk.json`（[格式見下方](#codewalkjson-格式)）。
 
+建議放在根目錄的 `.codewalk/`，但不限於此：可以用 `.codewalk/onboarding/` 這類子資料夾分類，也可以放在 `packages/foo/.codewalk/` 這類子專案裡，面板會依資料夾分組。完整規則見[「導讀會從哪裡找」](#導讀會從哪裡找)。
+
 不想手寫 JSON？[**產生導讀的指引**](docs/authoring-walks.zh-TW.md) 附了一份可直接交給任何 AI 的 prompt，涵蓋三種範圍：整個 codebase、目前的 git diff，或你指定的特定部分。
 
 > CodeWalk 目前只播放，**不會幫你產生導讀**。檔案要自己來：手寫、請 AI 寫、用任何工具產都行，只要符合格式就可以使用。
@@ -44,6 +46,8 @@ CodeWalk 會讀 repo 裡的導讀檔，一步一步帶著走：自動跳到對�
 | `←` / `↑` | 上一步                 |
 | `Home`    | 回到這一步的程式碼位置 |
 | `Esc`     | 回導讀列表             |
+
+在導讀列表中，焦點位於資料夾或導讀時：`↑`／`↓` 移動，`→`／`←` 展開與收合資料夾，`Enter` 開啟導讀。
 
 快捷鍵要 CodeWalk 面板有焦點的狀態才會生效，點一下 CodeWalk 面板任何地方就有了。
 
@@ -246,10 +250,21 @@ curl "http://127.0.0.1:63342/api/codewalk/open?walk=.codewalk/2026-01-30-auth-fl
 
 CodeWalk 目前沒有任何設定項（`contributes.configuration` 是空的）——配色跟著你的編輯器主題走，其餘行為都由導讀檔本身決定。
 
+## 導讀會從哪裡找
+
+CodeWalk 會列出 workspace 內所有以 `.codewalk.json` 結尾的檔案，但略過下列資料夾：
+
+- `node_modules`、`dist`、`build`、`out`、`target`
+- 名稱以 `.` 開頭的資料夾（例如 `.git`、`.github`），`.codewalk` 除外
+
+`.codewalk/` 裡面的內容一律不略過，所以可以用 `.codewalk/build/` 當主題分類。指向資料夾的符號連結不會跟進去，但根目錄的 `.codewalk` 本身是連結時照常讀取。
+
+**已知限制**：導讀裡的檔案路徑一律相對於你開啟的資料夾，不是相對於導讀檔。只開 `packages/foo` 時寫的導讀，改開整個 monorepo 時會出現在列表，但步驟無法跳到對應的檔案。
+
 ## 常見問題
 
 **面板說「找不到導讀檔案」**
-確認 workspace 根目錄有 `.codewalk/`，而且裡面的檔案是 `.codewalk.json` 結尾。
+確認 workspace 裡有以 `.codewalk.json` 結尾的檔案，而且不在會被略過的資料夾裡（見[「導讀會從哪裡找」](#導讀會從哪裡找)）。
 
 **跳出「行號可能漂移」的警告**
 當下的 HEAD 跟導讀釘住的 `ref` 不一樣。如果導讀有填 `anchor`，CodeWalk 會改用逐步核對這種比較準的方式，這個警告就不會出現了。

@@ -13,7 +13,8 @@
 /** 繁體中文翻譯表;同時是 key 集合的唯一真相來源,英文表以 TranslationKey 強制對齊。 */
 const zhTW = {
   'fileList.title': '選擇導讀',
-  'fileList.empty': '找不到導讀檔案(workspace 內沒有 .codewalk/*.codewalk.json)',
+  'fileList.loading': '正在尋找導讀…',
+  'fileList.empty': '找不到導讀檔案(workspace 內沒有 *.codewalk.json)',
   'fileList.continueLabel': '接續上次(第 {step} 步)',
   'fileList.moreActions': '更多動作',
   'fileList.clearAttemptConfirm': '確定清除?',
@@ -114,7 +115,8 @@ export type TranslationKey = keyof typeof zhTW;
 /** 英文翻譯表。型別綁定 TranslationKey,強制與 zhTW 的 key 集合完全一致。 */
 const en: Record<TranslationKey, string> = {
   'fileList.title': 'Choose a walk',
-  'fileList.empty': 'No walks found (no .codewalk/*.codewalk.json in this workspace)',
+  'fileList.loading': 'Looking for walks…',
+  'fileList.empty': 'No walks found (no *.codewalk.json in this workspace)',
   'fileList.continueLabel': 'Resume (step {step})',
   'fileList.moreActions': 'More actions',
   'fileList.clearAttemptConfirm': 'Clear it?',
